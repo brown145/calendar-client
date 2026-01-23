@@ -1,0 +1,6 @@
+{
+  "name": "@offline-calendar/sync-ws",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WebSocket sync strategy (stub for future implementation)"
+}

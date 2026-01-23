@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+coverage/
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Production
+*.log
+*.pid
+*.seed
+*.pid.lock
+
+# Misc
+.DS_Store
+*.pem
+.env
+.env*.local
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Turbo
+.turbo/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# TypeScript
+*.tsbuildinfo
+
+# Radicale data files (runtime calendar data)
+apps/api/data/radicale/collections/**/*.ics
+apps/api/data/radicale/collections/**/.Radicale.cache/
+apps/api/data/radicale/collections/**/.Radicale.props
+apps/api/data/radicale/collections/.Radicale.lock
+apps/api/data/radicale/users

@@ -1,0 +1,26 @@
+{
+  "name": "@offline-calendar/data-local",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "type-check": "tsc --noEmit",
+    "lint": "eslint src",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@offline-calendar/domain": "workspace:*",
+    "@offline-calendar/shared": "workspace:*",
+    "dexie": "^3.2.4",
+    "luxon": "^3.4.4"
+  },
+  "devDependencies": {
+    "@offline-calendar/eslint-config": "workspace:*",
+    "@offline-calendar/tsconfig": "workspace:*",
+    "@types/luxon": "^3.3.0",
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.0"
+  }
+}

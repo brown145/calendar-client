@@ -1,0 +1,6 @@
+{
+  "name": "@offline-calendar/sync-sse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Server-Sent Events sync strategy (stub for future implementation)"
+}
