@@ -83,6 +83,7 @@ export function CalendarGrid() {
         events={filteredEvents}
         viewMode={state.viewMode}
         calendarColors={calendarColors}
+        currentMonth={state.selectedDate}
         onEventClick={handleEventClick}
         onDateClick={handleDateClick}
       />

@@ -4,14 +4,14 @@ import { useMemo } from "react";
 import type { CalDAVCalendar } from "@offline-calendar/domain";
 
 const CALENDAR_COLORS = [
-  "#3b82f6", // blue
-  "#ef4444", // red
-  "#10b981", // green
-  "#f59e0b", // amber
-  "#8b5cf6", // purple
-  "#ec4899", // pink
-  "#06b6d4", // cyan
-  "#84cc16", // lime
+  "var(--primary)",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--sidebar-primary)",
+  "oklch(0.4214 0.0471 331.9962)",
+  "oklch(0.4546 0.0231 312.5907)",
+  "oklch(0.3561 0.0267 333.6399)",
+  "var(--chart-3)",
 ] as const;
 
 /**

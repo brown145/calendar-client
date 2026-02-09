@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Calendar as MiniCalendar } from "@/components/ui/calendar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Select,
   SelectContent,
@@ -9,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import {
   Sidebar,
   SidebarContent,
@@ -29,7 +31,7 @@ import { useClearLocal } from "@/features/calendar/hooks/useClearLocal";
 import { useForceSync } from "@/features/calendar/hooks/useForceSync";
 import { cn } from "@/lib/utils";
 import { ViewStateProvider, useViewState } from "@/features/calendar/state/viewState";
-import { ChevronLeft, ChevronRight, LogOut, Moon, Plus, RefreshCw, Settings, Sun, Trash2, UserCircle2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Plus, RefreshCw, Settings, Trash2 } from "lucide-react";
 import { DateTime } from "luxon";
 import { Suspense, useEffect, useRef, useState } from "react";
 
@@ -40,22 +42,18 @@ function CalendarPage() {
   const forceSync = useForceSync();
   const clearLocal = useClearLocal();
   const [showNewEventModal, setShowNewEventModal] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [showSettingsDialog, setShowSettingsDialog] = useState(false);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   const defaultCalendarUrl = calendars[0]?.url || "";
 
   useEffect(() => {
     const storedTheme = window.localStorage.getItem("theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const initialTheme =
       storedTheme === "dark" || storedTheme === "light"
         ? storedTheme
-        : prefersDark
-          ? "dark"
-          : "light";
+        : "dark";
 
     document.documentElement.classList.toggle("dark", initialTheme === "dark");
     setTheme(initialTheme);
@@ -140,7 +138,7 @@ function CalendarPage() {
               <Plus className="h-4 w-4 shrink-0" />
               <span className="group-data-[collapsible=icon]:hidden">New Event</span>
             </Button>
-            <div className="rounded-xl bg-sidebar-accent/20 px-1 py-2 group-data-[collapsible=icon]:hidden">
+            <div className="rounded-xl px-1 py-2 group-data-[collapsible=icon]:hidden">
               <MiniCalendar
                 mode="single"
                 selected={state.selectedDate.toJSDate()}
@@ -176,7 +174,9 @@ function CalendarPage() {
                 className="w-full justify-start gap-2 rounded-lg group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
                 onClick={() => setShowUserMenu((open) => !open)}
               >
-                <UserCircle2 className="h-4 w-4" />
+                <Avatar className="h-6 w-6">
+                  <AvatarFallback className="text-[10px] font-medium">SB</AvatarFallback>
+                </Avatar>
                 <span className="group-data-[collapsible=icon]:hidden">Settings</span>
               </Button>
               <div
@@ -187,7 +187,9 @@ function CalendarPage() {
               >
                 <div className="space-y-2 pb-2 text-muted-foreground">
                   <div className="flex items-center gap-2 px-2 text-sm">
-                    <UserCircle2 className="h-4 w-4" />
+                    <Avatar className="h-6 w-6">
+                      <AvatarFallback className="text-[10px] font-medium">SB</AvatarFallback>
+                    </Avatar>
                     <span>scott@getclockwise.com</span>
                   </div>
                   <div className="flex items-center gap-2 px-2 text-sm">
@@ -197,17 +199,17 @@ function CalendarPage() {
                 </div>
                 <div className="my-2 h-px bg-border" />
                 <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowSettingsDialog(true);
-                      setShowUserMenu(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                  >
-                    <Settings className="h-4 w-4" />
-                    <span>Settings</span>
-                  </button>
+                  <div className="flex items-center justify-between rounded-md px-2 py-2 text-sm hover:bg-accent hover:text-accent-foreground">
+                    <div className="flex items-center gap-2">
+                      <Settings className="h-4 w-4" />
+                      <span>Dark mode</span>
+                    </div>
+                    <Switch
+                      checked={theme === "dark"}
+                      onCheckedChange={(checked) => setAppTheme(checked ? "dark" : "light")}
+                      aria-label="Toggle dark mode"
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -243,8 +245,8 @@ function CalendarPage() {
             </div>
           </SidebarFooter>
         </Sidebar>
-        <SidebarInset className="md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:mb-2 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:rounded-bl-xl">
-          <header className="bg-card px-4 py-3 sm:px-6">
+        <SidebarInset className="border-l border-border md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:mb-2 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:rounded-bl-xl md:peer-data-[variant=inset]:shadow-none">
+          <header className="px-4 py-3 sm:px-6">
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
               <div className="flex items-center gap-2">
               <Button
@@ -310,41 +312,6 @@ function CalendarPage() {
           calendarUrl={defaultCalendarUrl}
           onClose={() => setOpenEditorEventId(null)}
         />
-      )}
-      {showSettingsDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 text-card-foreground shadow-xl">
-            <h2 className="mb-1 text-xl font-semibold">Settings</h2>
-            <p className="mb-6 text-sm text-muted-foreground">Application preferences</p>
-            <div className="flex items-center justify-between rounded-md border border-border p-3">
-              <div className="space-y-0.5">
-                <div className="text-sm font-medium">Dark mode</div>
-                <div className="text-xs text-muted-foreground">Use the dark color theme</div>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => setAppTheme(theme === "dark" ? "light" : "dark")}
-              >
-                {theme === "dark" ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Moon className="h-4 w-4" />
-                    Enabled
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-2">
-                    <Sun className="h-4 w-4" />
-                    Disabled
-                  </span>
-                )}
-              </Button>
-            </div>
-            <div className="mt-6 flex justify-end">
-              <Button variant="outline" onClick={() => setShowSettingsDialog(false)}>
-                Close
-              </Button>
-            </div>
-          </div>
-        </div>
       )}
     </>
   );

@@ -27,9 +27,9 @@ export function EventChip({ event, onClick, className = "", color }: EventChipPr
     <button
       type="button"
       onClick={onClick}
-      className={`w-full text-left px-2 py-1 text-xs rounded truncate hover:opacity-80 ${className}`}
+      className={`w-full truncate rounded border border-black/10 px-2 py-1 text-left text-xs transition-opacity hover:opacity-90 dark:border-white/10 ${className}`}
       style={{
-        backgroundColor: color || "#3b82f6",
+        backgroundColor: color || "var(--primary)",
         color: "white",
       }}
       title={`${event.title} - ${timeStr}`}

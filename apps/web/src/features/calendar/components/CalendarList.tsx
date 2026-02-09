@@ -69,8 +69,8 @@ export function CalendarList({ className }: CalendarListProps) {
               className="group-data-[collapsible=icon]:hidden data-[state=checked]:bg-[var(--calendar-color)] data-[state=checked]:border-[var(--calendar-color)] data-[state=checked]:text-white"
               style={
                 {
-                  borderColor: calendarColors.get(calendar.url) || "#3b82f6",
-                  "--calendar-color": calendarColors.get(calendar.url) || "#3b82f6",
+                  borderColor: calendarColors.get(calendar.url) || "var(--primary)",
+                  "--calendar-color": calendarColors.get(calendar.url) || "var(--primary)",
                 } as CSSProperties
               }
             />

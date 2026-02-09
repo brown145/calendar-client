@@ -9,6 +9,7 @@ export interface CalendarGridProps {
   onDateClick?: (date: DateTime) => void;
   viewMode?: "month" | "week" | "day";
   calendarColors?: Map<string, string>;
+  currentMonth?: DateTime;
 }
 
 export function CalendarGrid({
@@ -23,20 +24,20 @@ export function CalendarGrid({
   const days = getDaysInRange(startDate, endDate);
 
   return (
-    <div className="grid grid-cols-7 gap-px bg-gray-200 border border-gray-200 rounded-lg overflow-hidden">
+    <div className="grid grid-cols-7 overflow-hidden rounded-lg border border-border bg-transparent">
       {viewMode === "month" && (
         <div className="contents">
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
             <div
               key={day}
-              className="bg-gray-50 p-2 text-center text-sm font-medium text-gray-700"
+              className="border-b border-r border-border bg-muted p-2 text-center text-sm font-semibold tracking-wide text-foreground last:border-r-0"
             >
               {day}
             </div>
           ))}
         </div>
       )}
-      {days.map((day) => {
+      {days.map((day, index) => {
         const dayEvents = events.filter((event) => {
           const eventStart = DateTime.fromISO(event.start);
           const eventEnd = DateTime.fromISO(event.end);
@@ -50,23 +51,18 @@ export function CalendarGrid({
         });
 
         const isToday = day.hasSame(DateTime.now(), "day");
-        const isCurrentMonth =
-          viewMode === "month" &&
-          day.hasSame(startDate, "month");
 
         return (
           <div
             key={day.toISODate()}
-            className={`bg-white p-2 min-h-[100px] ${
-              !isCurrentMonth && viewMode === "month"
-                ? "text-gray-400"
-                : ""
-            } ${isToday ? "bg-blue-50" : ""}`}
+            className={`min-h-[100px] border-b border-border bg-transparent p-2 ${
+              (index + 1) % 7 === 0 ? "" : "border-r"
+            }`}
             onClick={() => onDateClick?.(day)}
           >
             <div
               className={`text-sm font-medium mb-1 ${
-                isToday ? "text-blue-600" : "text-gray-900"
+                isToday ? "text-primary" : "text-foreground"
               }`}
             >
               {day.day}
