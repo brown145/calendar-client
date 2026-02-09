@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { cn } from "@/lib/utils";
+import { useEffect, type CSSProperties } from "react";
 import { useCalendarColors } from "../hooks/useCalendarColors";
 import { useCalendars } from "../hooks/useCalendars";
 import { useViewState } from "../state/viewState";
 
-export function CalendarList() {
+interface CalendarListProps {
+  className?: string;
+}
+
+export function CalendarList({ className }: CalendarListProps) {
   const { data: calendars = [], isLoading } = useCalendars();
   const { state, setSelectedCalendars } = useViewState();
   // Assign colors to all calendars for stable color assignment
@@ -44,38 +50,34 @@ export function CalendarList() {
   };
 
   if (isLoading) {
-    return <div className="p-4">Loading calendars...</div>;
+    return <div className={cn("p-2 text-sm text-muted-foreground", className)}>Loading calendars...</div>;
   }
 
   return (
-    <div className="p-4 border-r border-gray-200">
-      <h2 className="text-lg font-semibold mb-4">Calendars</h2>
-      <div className="space-y-2">
-        {calendars.length === 0 ? (
-          <div className="text-sm text-gray-500">No calendars found</div>
-        ) : (
-          calendars.map((calendar) => (
-            <label
-              key={calendar.url}
-              className="flex items-center space-x-2 cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={state.selectedCalendars.includes(calendar.url)}
-                onChange={() => handleToggleCalendar(calendar.url)}
-                className="rounded"
-              />
-              <span
-                className="w-4 h-4 rounded inline-block mr-2"
-                style={{
-                  backgroundColor: calendarColors.get(calendar.url) || "#3b82f6",
-                }}
-              />
-              <span>{calendar.displayName}</span>
-            </label>
-          ))
-        )}
-      </div>
+    <div className={cn("space-y-1", className)}>
+      {calendars.length === 0 ? (
+        <div className="p-2 text-sm text-muted-foreground">No calendars found</div>
+      ) : (
+        calendars.map((calendar) => (
+          <label
+            key={calendar.url}
+            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          >
+            <Checkbox
+              checked={state.selectedCalendars.includes(calendar.url)}
+              onCheckedChange={() => handleToggleCalendar(calendar.url)}
+              className="group-data-[collapsible=icon]:hidden data-[state=checked]:bg-[var(--calendar-color)] data-[state=checked]:border-[var(--calendar-color)] data-[state=checked]:text-white"
+              style={
+                {
+                  borderColor: calendarColors.get(calendar.url) || "#3b82f6",
+                  "--calendar-color": calendarColors.get(calendar.url) || "#3b82f6",
+                } as CSSProperties
+              }
+            />
+            <span className="truncate group-data-[collapsible=icon]:hidden">{calendar.displayName}</span>
+          </label>
+        ))
+      )}
     </div>
   );
 }

@@ -1,12 +1,37 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useStore } from "@/app/providers/StoreProvider";
 import { useSyncEngine } from "@/app/providers/SyncProvider";
 import { useCalendars } from "@/features/calendar/hooks/useCalendars";
 import { enqueueOperation, getDatabase } from "@offline-calendar/data-local";
 import type { Component } from "@offline-calendar/domain";
 import {
-  executeCreateEvent, executeDeleteEvent,
+  executeCreateEvent,
+  executeDeleteEvent,
   getEventDescription,
   getEventEnd,
   getEventLocation,
@@ -24,10 +49,15 @@ import {
 } from "@offline-calendar/domain";
 import { getLogger } from "@offline-calendar/shared";
 import { useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { ChevronDownIcon } from "lucide-react";
 import { DateTime } from "luxon";
 import { useEffect, useState } from "react";
 
-const logger = getLogger().child({ feature: "calendar", component: "EventEditorModal" });
+const logger = getLogger().child({
+  feature: "calendar",
+  component: "EventEditorModal",
+});
 
 export interface EventEditorModalProps {
   vevent?: Component | null;
@@ -47,7 +77,7 @@ export function EventEditorModal({
   const repository = useStore();
   const queryClient = useQueryClient();
   const { data: calendars = [] } = useCalendars();
-  
+
   // Get sync engine - may throw if not initialized yet
   let syncEngine: ReturnType<typeof useSyncEngine> | null = null;
   try {
@@ -57,12 +87,12 @@ export function EventEditorModal({
     // The hook throws if used outside SyncProvider, but we're inside it, so this
     // just means the engine hasn't initialized yet
   }
-  
+
   // State for loaded event
   const [vevent, setVevent] = useState<Component | null>(initialVevent || null);
   const [eventUrl, setEventUrl] = useState<string | undefined>(undefined);
   const [isLoadingEvent, setIsLoadingEvent] = useState(false);
-  
+
   // Extract properties from iCal Component
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -72,19 +102,45 @@ export function EventEditorModal({
   const [location, setLocation] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [selectedCalendarUrl, setSelectedCalendarUrl] = useState(initialCalendarUrl || calendars[0]?.url || "");
-  
+  const [selectedCalendarUrl, setSelectedCalendarUrl] = useState(
+    initialCalendarUrl || calendars[0]?.url || "",
+  );
+  const [startPickerOpen, setStartPickerOpen] = useState(false);
+  const [endPickerOpen, setEndPickerOpen] = useState(false);
+
+  const setDatePart = (current: DateTime, date?: Date) => {
+    if (!date) {
+      return current;
+    }
+
+    return current.set({
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+    });
+  };
+
+  const setTimePart = (current: DateTime, timeValue: string) => {
+    const [hours, minutes] = timeValue.split(":").map(Number);
+    return current.set({ hour: hours, minute: minutes, second: 0, millisecond: 0 });
+  };
+
   // Update selected calendar when calendars load or initialCalendarUrl changes
   useEffect(() => {
     if (calendars.length > 0) {
       // If initialCalendarUrl is provided and exists in calendars, use it
-      if (initialCalendarUrl && calendars.some(cal => cal.url === initialCalendarUrl)) {
+      if (
+        initialCalendarUrl &&
+        calendars.some((cal) => cal.url === initialCalendarUrl)
+      ) {
         setSelectedCalendarUrl(initialCalendarUrl);
       } else {
         // Use functional update to check current state without including it in deps
         setSelectedCalendarUrl((current) => {
           // If current selection is valid, keep it; otherwise use first calendar
-          const currentCalendarExists = calendars.some(cal => cal.url === current);
+          const currentCalendarExists = calendars.some(
+            (cal) => cal.url === current,
+          );
           return currentCalendarExists ? current : calendars[0].url;
         });
       }
@@ -95,11 +151,12 @@ export function EventEditorModal({
   useEffect(() => {
     if (eventId && !initialVevent) {
       setIsLoadingEvent(true);
-      repository.getEvent(eventId)
+      repository
+        .getEvent(eventId)
         .then(async (loadedVevent) => {
           if (loadedVevent) {
             setVevent(loadedVevent);
-            
+
             // Load event URL from database
             const db = getDatabase();
             const record = await db.events.get(eventId);
@@ -152,11 +209,11 @@ export function EventEditorModal({
         // Always reload the vevent fresh from repository to ensure we have a proper Component instance
         // React state can lose the prototype chain, so we need a fresh instance with clone() method
         // console.log(">> EventEditorModal :: handleSave :: reloading vevent from repository", { eventId });
-        
+
         // Get the iCal string from database and re-parse to ensure we have a proper Component instance
         const db = getDatabase();
         const record = await db.events.get(eventId);
-        
+
         if (!record) {
           logger.error("Event not found in database", { eventId });
           setIsSaving(false);
@@ -170,7 +227,10 @@ export function EventEditorModal({
         try {
           veventToUpdate = parseICalString(record.icalData);
         } catch (parseError) {
-          logger.error("Failed to parse iCal string", { error: parseError, eventId });
+          logger.error("Failed to parse iCal string", {
+            error: parseError,
+            eventId,
+          });
           setIsSaving(false);
           return;
         }
@@ -182,22 +242,22 @@ export function EventEditorModal({
           if (title !== undefined) {
             setEventSummary(veventToUpdate, title);
           }
-          
+
           // Update description
           if (description !== undefined) {
             setEventDescription(veventToUpdate, description || undefined);
           }
-          
+
           // Update location
           if (location !== undefined) {
             setEventLocation(veventToUpdate, location || undefined);
           }
-          
+
           // Update start and end times
           if (start && start.isValid) {
             setEventStart(veventToUpdate, start, allDay);
           }
-          
+
           if (end && end.isValid) {
             setEventEnd(veventToUpdate, end, allDay);
           } else if (start && start.isValid) {
@@ -208,12 +268,12 @@ export function EventEditorModal({
             const newEnd = start.plus(duration);
             setEventEnd(veventToUpdate, newEnd, allDay);
           }
-          
+
           // Update DTSTAMP
           const ICAL = require("ical.js") as any;
           const dtstampTime = ICAL.Time.fromJSDate(new Date());
           veventToUpdate.updatePropertyWithValue("dtstamp", dtstampTime);
-          
+
           // Validate date range
           const finalStart = getEventStart(veventToUpdate);
           const finalEnd = getEventEnd(veventToUpdate);
@@ -223,7 +283,9 @@ export function EventEditorModal({
             return;
           }
         } catch (updateError) {
-          logger.error("Failed to update Component properties", { error: updateError });
+          logger.error("Failed to update Component properties", {
+            error: updateError,
+          });
           setIsSaving(false);
           return;
         }
@@ -232,18 +294,18 @@ export function EventEditorModal({
         const updatedVevent = await repository.updateEvent(
           veventToUpdate,
           "", // URL will be set by sync
-          undefined // ETag
+          undefined, // ETag
         );
-        
+
         // console.log(">> EventEditorModal :: handleSave :: event saved to local database", { uid: getEventUid(updatedVevent) });
-        
+
         // Convert to iCal string for outbox
         const icalData = veventToICalString(updatedVevent);
         const uid = getEventUid(updatedVevent);
-        
+
         // Retrieve existing event record to get URL and ETag (reuse db from above)
         const existingRecord = await db.events.get(uid);
-        
+
         // Get URL - use stored URL if available, otherwise construct from calendarUrl
         let eventUrl: string | undefined = undefined;
         if (existingRecord?.url && existingRecord.url.trim() !== "") {
@@ -251,15 +313,15 @@ export function EventEditorModal({
           eventUrl = existingRecord.url;
         } else if (existingRecord?.calendarUrl) {
           // Construct URL from calendarUrl and UID (for events that were created but URL not yet set)
-          const normalizedCalendarUrl = existingRecord.calendarUrl.endsWith("/") 
-            ? existingRecord.calendarUrl 
+          const normalizedCalendarUrl = existingRecord.calendarUrl.endsWith("/")
+            ? existingRecord.calendarUrl
             : `${existingRecord.calendarUrl}/`;
           eventUrl = `${normalizedCalendarUrl}${uid}.ics`;
         }
-        
+
         if (!eventUrl) {
         }
-        
+
         // Enqueue sync operation - wrap in try-catch so local save isn't affected
         try {
           await enqueueOperation({
@@ -271,7 +333,7 @@ export function EventEditorModal({
             url: eventUrl,
             etag: existingRecord?.etag,
           });
-          
+
           // Trigger sync immediately
           if (syncEngine) {
             syncEngine.forceSync().catch((error) => {
@@ -279,7 +341,9 @@ export function EventEditorModal({
             });
           }
         } catch (syncError) {
-          logger.error("Failed to enqueue sync operation", { error: syncError });
+          logger.error("Failed to enqueue sync operation", {
+            error: syncError,
+          });
           // Continue anyway - local save succeeded
         }
       } else {
@@ -308,12 +372,15 @@ export function EventEditorModal({
         }
 
         // Save to local database first - this must succeed
-        const newVevent = await repository.createEvent(command.vevent!, selectedCalendarUrl);
+        const newVevent = await repository.createEvent(
+          command.vevent!,
+          selectedCalendarUrl,
+        );
 
         // Convert to iCal string for outbox
         const icalData = veventToICalString(newVevent);
         const uid = getEventUid(newVevent);
-        
+
         // Enqueue sync operation - wrap in try-catch so local save isn't affected
         try {
           await enqueueOperation({
@@ -332,7 +399,9 @@ export function EventEditorModal({
             });
           }
         } catch (syncError) {
-          logger.error("Failed to enqueue sync operation", { error: syncError });
+          logger.error("Failed to enqueue sync operation", {
+            error: syncError,
+          });
           // Continue anyway - local save succeeded
         }
       }
@@ -365,7 +434,7 @@ export function EventEditorModal({
       // Get event URL and record from database
       const db = getDatabase();
       const record = eventId ? await db.events.get(eventId) : null;
-      
+
       if (!record) {
         logger.error("Event not found in database", { eventId });
         setIsDeleting(false);
@@ -395,7 +464,8 @@ export function EventEditorModal({
         // Delete directly from database by UID for events without URLs
         const uidToDelete = eventId; // TypeScript: eventId is checked above
         await db.events.delete(uidToDelete);
-        const { removeEventByDay } = await import("@offline-calendar/data-local/src/repo/materializers");
+        const { removeEventByDay } =
+          await import("@offline-calendar/data-local/src/repo/materializers");
         await removeEventByDay(db, uidToDelete);
       } else {
         logger.error("No eventId or URL available for delete");
@@ -436,134 +506,176 @@ export function EventEditorModal({
 
   if (isLoadingEvent) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-        <div className="bg-white rounded-lg p-6 w-full max-w-md">
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="w-full max-w-md border-border bg-card p-6 text-card-foreground">
+          <DialogHeader>
+            <DialogTitle>Loading Event</DialogTitle>
+            <DialogDescription>Please wait while we load the event.</DialogDescription>
+          </DialogHeader>
           <div className="text-center">Loading event...</div>
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <h2 className="text-xl font-bold mb-4">
-          {vevent ? "Edit Event" : "New Event"}
-        </h2>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="w-full max-w-md border-border bg-card p-6 text-card-foreground">
+        <DialogHeader className="mb-2">
+          <DialogTitle>{vevent ? "Edit Event" : "New Event"}</DialogTitle>
+        </DialogHeader>
 
         <div className="space-y-4">
           {!vevent && calendars.length > 1 && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium">
                 Calendar
               </label>
-              <select
+              <Select
                 value={selectedCalendarUrl}
-                onChange={(e) => setSelectedCalendarUrl(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                onValueChange={setSelectedCalendarUrl}
               >
-                {calendars.map((calendar) => (
-                  <option key={calendar.url} value={calendar.url}>
-                    {calendar.displayName}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="h-10">
+                  <SelectValue placeholder="Select calendar" />
+                </SelectTrigger>
+                <SelectContent>
+                  {calendars.map((calendar) => (
+                    <SelectItem key={calendar.url} value={calendar.url}>
+                      {calendar.displayName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="mb-1 block text-sm font-medium" htmlFor="event-title">
               Title
             </label>
-            <input
+            <Input
+              id="event-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md"
+              className="h-10"
               placeholder="Event title"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="mb-1 block text-sm font-medium" htmlFor="event-description">
               Description
             </label>
-            <textarea
+            <Textarea
+              id="event-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md"
+              className="min-h-[88px]"
               rows={3}
             />
           </div>
 
-          <div className="flex items-center">
-            <input
-              type="checkbox"
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="event-all-day"
               checked={allDay}
-              onChange={(e) => setAllDay(e.target.checked)}
-              className="mr-2"
+              onCheckedChange={(checked) => setAllDay(checked === true)}
             />
-            <label className="text-sm font-medium text-gray-700">
-              All day
-            </label>
+            <label htmlFor="event-all-day" className="text-sm font-medium">All day</label>
           </div>
 
           {!allDay && (
             <>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium">
                   Start
                 </label>
-                <input
-                  type="datetime-local"
-                  value={start.toFormat("yyyy-MM-dd'T'HH:mm")}
-                  onChange={(e) => {
-                    // Parse the datetime-local value and ensure it's in local timezone
-                    const parsed = DateTime.fromFormat(e.target.value, "yyyy-MM-dd'T'HH:mm", {
-                      zone: "local",
-                    });
-                    if (parsed.isValid) {
-                      setStart(parsed);
-                    } else {
-                      logger.error("Invalid start date", { reason: parsed.invalidReason });
-                    }
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                />
+                <div className="flex gap-2">
+                  <Popover open={startPickerOpen} onOpenChange={setStartPickerOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-10 flex-1 justify-between font-normal"
+                      >
+                        {format(start.toJSDate(), "PPP")}
+                        <ChevronDownIcon className="h-4 w-4" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto overflow-hidden p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={start.toJSDate()}
+                        captionLayout="dropdown"
+                        defaultMonth={start.toJSDate()}
+                        onSelect={(date) => {
+                          setStart(setDatePart(start, date));
+                          setStartPickerOpen(false);
+                        }}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <Input
+                    type="time"
+                    value={start.toFormat("HH:mm:ss")}
+                    onChange={(e) => setStart(setTimePart(start, e.target.value))}
+                    step="1"
+                    className="h-10 w-36 bg-background appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium">
                   End
                 </label>
-                <input
-                  type="datetime-local"
-                  value={end.toFormat("yyyy-MM-dd'T'HH:mm")}
-                  onChange={(e) => {
-                    // Parse the datetime-local value and ensure it's in local timezone
-                    const parsed = DateTime.fromFormat(e.target.value, "yyyy-MM-dd'T'HH:mm", {
-                      zone: "local",
-                    });
-                    if (parsed.isValid) {
-                      setEnd(parsed);
-                    } else {
-                      logger.error("Invalid end date", { reason: parsed.invalidReason });
-                    }
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                />
+                <div className="flex gap-2">
+                  <Popover open={endPickerOpen} onOpenChange={setEndPickerOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-10 flex-1 justify-between font-normal"
+                      >
+                        {format(end.toJSDate(), "PPP")}
+                        <ChevronDownIcon className="h-4 w-4" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto overflow-hidden p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={end.toJSDate()}
+                        captionLayout="dropdown"
+                        defaultMonth={end.toJSDate()}
+                        onSelect={(date) => {
+                          setEnd(setDatePart(end, date));
+                          setEndPickerOpen(false);
+                        }}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <Input
+                    type="time"
+                    value={end.toFormat("HH:mm:ss")}
+                    onChange={(e) => setEnd(setTimePart(end, e.target.value))}
+                    step="1"
+                    className="h-10 w-36 bg-background appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+                  />
+                </div>
               </div>
             </>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="mb-1 block text-sm font-medium" htmlFor="event-location">
               Location
             </label>
-            <input
+            <Input
+              id="event-location"
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md"
+              className="h-10"
               placeholder="Event location"
             />
           </div>
@@ -572,35 +684,34 @@ export function EventEditorModal({
         <div className="mt-6 flex justify-between">
           <div>
             {vevent && (
-              <button
+              <Button
                 type="button"
+                variant="destructive"
                 onClick={handleDelete}
                 disabled={isDeleting || isSaving}
-                className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50"
               >
                 {isDeleting ? "Deleting..." : "Delete"}
-              </button>
+              </Button>
             )}
           </div>
           <div className="flex space-x-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={onClose}
-              className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={handleSave}
               disabled={isSaving || isDeleting || !title}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
             >
               {isSaving ? "Saving..." : "Save"}
-            </button>
+            </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

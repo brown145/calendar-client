@@ -1,14 +1,37 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Calendar as MiniCalendar } from "@/components/ui/calendar";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
 import { CalendarGrid } from "@/features/calendar/components/CalendarGrid";
 import { CalendarList } from "@/features/calendar/components/CalendarList";
 import { EventEditorModal } from "@/features/calendar/components/EventEditorModal";
 import { useCalendars } from "@/features/calendar/hooks/useCalendars";
 import { useClearLocal } from "@/features/calendar/hooks/useClearLocal";
 import { useForceSync } from "@/features/calendar/hooks/useForceSync";
+import { cn } from "@/lib/utils";
 import { ViewStateProvider, useViewState } from "@/features/calendar/state/viewState";
+import { ChevronLeft, ChevronRight, LogOut, Moon, Plus, RefreshCw, Settings, Sun, Trash2, UserCircle2 } from "lucide-react";
 import { DateTime } from "luxon";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 function CalendarPage() {
   const { state, setSelectedDate, setViewMode, setOpenEditorEventId } =
@@ -17,8 +40,49 @@ function CalendarPage() {
   const forceSync = useForceSync();
   const clearLocal = useClearLocal();
   const [showNewEventModal, setShowNewEventModal] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showSettingsDialog, setShowSettingsDialog] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   const defaultCalendarUrl = calendars[0]?.url || "";
+
+  useEffect(() => {
+    const storedTheme = window.localStorage.getItem("theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const initialTheme =
+      storedTheme === "dark" || storedTheme === "light"
+        ? storedTheme
+        : prefersDark
+          ? "dark"
+          : "light";
+
+    document.documentElement.classList.toggle("dark", initialTheme === "dark");
+    setTheme(initialTheme);
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (!userMenuRef.current) {
+        return;
+      }
+
+      if (!userMenuRef.current.contains(event.target as Node)) {
+        setShowUserMenu(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  const setAppTheme = (nextTheme: "light" | "dark") => {
+    setTheme(nextTheme);
+    document.documentElement.classList.toggle("dark", nextTheme === "dark");
+    window.localStorage.setItem("theme", nextTheme);
+  };
 
   // Navigation helpers
   const navigateDate = (direction: "prev" | "next") => {
@@ -59,100 +123,179 @@ function CalendarPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Offline Calendar</h1>
-          <div className="flex items-center space-x-4">
-            <button
-              onClick={forceSync}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-            >
-              Sync Now
-            </button>
-            <button
-              onClick={clearLocal}
-              className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
-            >
-              Clear Local
-            </button>
-            <button
+    <>
+      <SidebarProvider>
+        <Sidebar variant="inset" collapsible="icon">
+          <SidebarHeader className="group-data-[collapsible=icon]:items-center">
+            <div className="flex h-9 items-center px-2 py-0.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+              <div className="text-2xl font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
+                Calendar
+              </div>
+              <SidebarTrigger className="ml-auto h-9 w-9 shrink-0 rounded-md bg-sidebar-accent text-sidebar-foreground shadow-sm hover:bg-sidebar-accent/80 hover:text-sidebar-foreground group-data-[collapsible=icon]:ml-0 group-data-[collapsible=icon]:mx-auto" />
+            </div>
+            <Button
               onClick={() => setShowNewEventModal(true)}
-              className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+              className="mx-2 h-10 gap-2 font-bold group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:p-0"
             >
-              New Event
-            </button>
-          </div>
-        </div>
-        <div className="mt-4 flex items-center space-x-4">
-          <select
-            value={state.viewMode}
-            onChange={(e) => setViewMode(e.target.value as "month" | "week" | "day")}
-            className="px-3 py-2 border border-gray-300 rounded-md"
-          >
-            <option value="month">Month</option>
-            <option value="week">Week</option>
-            <option value="day">Day</option>
-          </select>
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={() => navigateDate("prev")}
-              className="px-3 py-2 border border-gray-300 rounded-md hover:bg-gray-50"
-              aria-label="Previous"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+              <Plus className="h-4 w-4 shrink-0" />
+              <span className="group-data-[collapsible=icon]:hidden">New Event</span>
+            </Button>
+            <div className="rounded-xl bg-sidebar-accent/20 px-1 py-2 group-data-[collapsible=icon]:hidden">
+              <MiniCalendar
+                mode="single"
+                selected={state.selectedDate.toJSDate()}
+                onSelect={(date) => {
+                  if (!date) {
+                    return;
+                  }
+                  setSelectedDate(DateTime.fromJSDate(date));
+                }}
+                className="w-full rounded-lg bg-transparent p-0"
+                classNames={{
+                  nav: "absolute right-1 top-0 flex items-center gap-1",
+                  month_caption: "flex h-8 w-full items-center justify-start px-2 pr-16",
+                  caption_label: "text-sm font-semibold text-sidebar-foreground",
+                }}
+              />
+            </div>
+          </SidebarHeader>
+          <SidebarContent>
+            <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+              <SidebarGroupLabel className="text-sm font-semibold text-sidebar-foreground">
+                Calendars
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <CalendarList />
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
+          <SidebarFooter>
+            <div ref={userMenuRef} className="relative w-full group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
+              <Button
+                variant="ghost"
+                className="w-full justify-start gap-2 rounded-lg group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+                onClick={() => setShowUserMenu((open) => !open)}
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15 19l-7-7 7-7"
-                />
-              </svg>
-            </button>
-            <button
-              onClick={() => navigateDate("next")}
-              className="px-3 py-2 border border-gray-300 rounded-md hover:bg-gray-50"
-              aria-label="Next"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+                <UserCircle2 className="h-4 w-4" />
+                <span className="group-data-[collapsible=icon]:hidden">Settings</span>
+              </Button>
+              <div
+                className={cn(
+                  "absolute bottom-full left-0 z-20 mb-2 w-[18.5rem] rounded-2xl border border-sidebar-border bg-popover p-3 shadow-lg",
+                  showUserMenu ? "block" : "hidden",
+                )}
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 5l7 7-7 7"
-                />
-              </svg>
-            </button>
+                <div className="space-y-2 pb-2 text-muted-foreground">
+                  <div className="flex items-center gap-2 px-2 text-sm">
+                    <UserCircle2 className="h-4 w-4" />
+                    <span>scott@getclockwise.com</span>
+                  </div>
+                  <div className="flex items-center gap-2 px-2 text-sm">
+                    <Settings className="h-4 w-4" />
+                    <span>Clockwise</span>
+                  </div>
+                </div>
+                <div className="my-2 h-px bg-border" />
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSettingsDialog(true);
+                      setShowUserMenu(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                  >
+                    <Settings className="h-4 w-4" />
+                    <span>Settings</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      forceSync();
+                      setShowUserMenu(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    <span>Sync Now</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearLocal();
+                      setShowUserMenu(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Clear Local</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowUserMenu(false)}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Log out</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </SidebarFooter>
+        </Sidebar>
+        <SidebarInset className="md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:mb-2 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:rounded-bl-xl">
+          <header className="bg-card px-4 py-3 sm:px-6">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+              <div className="flex items-center gap-2">
+              <Button
+                onClick={() => setSelectedDate(DateTime.now())}
+                variant="outline"
+                className="h-9 px-4"
+              >
+                Today
+              </Button>
+              <Button
+                onClick={() => navigateDate("prev")}
+                variant="outline"
+                size="icon"
+                aria-label="Previous"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                onClick={() => navigateDate("next")}
+                variant="outline"
+                size="icon"
+                aria-label="Next"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+              </div>
+              <div className="text-center text-base font-semibold">
+                {getDateRangeLabel()}
+              </div>
+              <div className="flex justify-end">
+                <Select
+                  value={state.viewMode}
+                  onValueChange={(value) => setViewMode(value as "month" | "week" | "day")}
+                >
+                  <SelectTrigger className="h-9 w-[140px] bg-background">
+                    <SelectValue placeholder="View" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="month">Month</SelectItem>
+                    <SelectItem value="week">Week</SelectItem>
+                    <SelectItem value="day">Day</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </header>
+          <div className="flex-1 px-6 py-2">
+            <CalendarGrid />
           </div>
-          <div className="flex-1 text-center font-semibold text-lg">
-            {getDateRangeLabel()}
-          </div>
-          <button
-            onClick={() => setSelectedDate(DateTime.now())}
-            className="px-3 py-2 border border-gray-300 rounded-md hover:bg-gray-50"
-          >
-            Today
-          </button>
-        </div>
-      </header>
-
-      <div className="flex">
-        <CalendarList />
-        <main className="flex-1 p-6">
-          <CalendarGrid />
-        </main>
-      </div>
-
+        </SidebarInset>
+      </SidebarProvider>
       {showNewEventModal && (
         <EventEditorModal
           calendarUrl={defaultCalendarUrl}
@@ -168,13 +311,48 @@ function CalendarPage() {
           onClose={() => setOpenEditorEventId(null)}
         />
       )}
-    </div>
+      {showSettingsDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 text-card-foreground shadow-xl">
+            <h2 className="mb-1 text-xl font-semibold">Settings</h2>
+            <p className="mb-6 text-sm text-muted-foreground">Application preferences</p>
+            <div className="flex items-center justify-between rounded-md border border-border p-3">
+              <div className="space-y-0.5">
+                <div className="text-sm font-medium">Dark mode</div>
+                <div className="text-xs text-muted-foreground">Use the dark color theme</div>
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => setAppTheme(theme === "dark" ? "light" : "dark")}
+              >
+                {theme === "dark" ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Moon className="h-4 w-4" />
+                    Enabled
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-2">
+                    <Sun className="h-4 w-4" />
+                    Disabled
+                  </span>
+                )}
+              </Button>
+            </div>
+            <div className="mt-6 flex justify-end">
+              <Button variant="outline" onClick={() => setShowSettingsDialog(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
 export default function CalendarViewPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-gray-50 flex items-center justify-center">Loading...</div>}>
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background">Loading...</div>}>
       <ViewStateProvider>
         <CalendarPage />
       </ViewStateProvider>
