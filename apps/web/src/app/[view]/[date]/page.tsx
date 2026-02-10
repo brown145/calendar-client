@@ -38,6 +38,8 @@ import {
   getNextDate,
   getPrevDate,
   getDateRangeLabel as getDateRangeLabelUtil,
+  getWeekdayShortLabel,
+  WEEK_STARTS_ON,
 } from "@/features/calendar/utils/date";
 import { cn } from "@/lib/utils";
 import {
@@ -136,6 +138,9 @@ function CalendarPage() {
             <div className="rounded-xl px-1 py-2 group-data-[collapsible=icon]:hidden">
               <MiniCalendar
                 mode="single"
+                weekStartsOn={WEEK_STARTS_ON}
+                fixedWeeks
+                formatters={{ formatWeekdayName: getWeekdayShortLabel }}
                 selected={state.selectedDate.toJSDate()}
                 onSelect={(date) => {
                   if (!date) {

@@ -8,21 +8,24 @@ export interface YearGridViewProps {
   year: number;
   events: CalendarEventLike[];
   selectedDate: DateTime;
-  onMonthClick?: (month: DateTime) => void;
+  calendarColors: Map<string, string>;
+  onEventClick?: (event: CalendarEventLike) => void;
 }
 
 export function YearGridView({
   year,
   events,
   selectedDate,
-  onMonthClick,
+  calendarColors,
+  onEventClick,
 }: YearGridViewProps) {
   return (
     <YearGridLayout
       year={year}
       events={events}
       selectedDate={selectedDate}
-      onMonthClick={onMonthClick}
+      calendarColors={calendarColors}
+      onEventClick={onEventClick}
     />
   );
 }

@@ -2,37 +2,38 @@
 
 import { DateTime } from "luxon";
 import { cn } from "@/lib/utils";
+import { WEEKDAY_LABELS_SHORT } from "@/features/calendar/utils/date";
+import { DayDetailPopover } from "./DayDetailPopover";
+import type { CalendarEventLike } from "@/features/calendar/components/events";
 
 export interface YearGridMonthCellProps {
   month: DateTime;
   daysWithEvents: Set<string>;
   currentDate: DateTime;
-  onMonthClick?: (month: DateTime) => void;
+  events: CalendarEventLike[];
+  calendarColors: Map<string, string>;
+  onEventClick?: (event: CalendarEventLike) => void;
 }
 
 export function YearGridMonthCell({
   month,
   daysWithEvents,
   currentDate,
-  onMonthClick,
+  events,
+  calendarColors,
+  onEventClick,
 }: YearGridMonthCellProps) {
+  const WEEKS_PER_MONTH = 6;
+  const DAYS_PER_WEEK = 7;
   const start = month.startOf("month").startOf("week");
-  const end = month.endOf("month").endOf("week");
-  const days: DateTime[] = [];
-  let d = start;
-  while (d <= end) {
-    days.push(d);
-    d = d.plus({ days: 1 });
-  }
+  const days: DateTime[] = Array.from({ length: WEEKS_PER_MONTH * DAYS_PER_WEEK }, (_, i) =>
+    start.plus({ days: i })
+  );
 
   const isCurrentMonth = month.hasSame(currentDate, "month");
 
   return (
-    <button
-      type="button"
-      onClick={() => onMonthClick?.(month)}
-      className="rounded-lg border border-border bg-background p-2 text-left transition-colors hover:bg-muted/50"
-    >
+    <div className="rounded-lg bg-background p-2 text-left">
       <div
         className={cn(
           "mb-2 text-sm font-semibold",
@@ -42,8 +43,8 @@ export function YearGridMonthCell({
         {month.toFormat("LLLL")}
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-xs">
-        {["S", "M", "T", "W", "T", "F", "S"].map((label) => (
-          <div key={label} className="text-center font-medium text-muted-foreground">
+        {WEEKDAY_LABELS_SHORT.map((label, i) => (
+          <div key={`weekday-${i}`} className="flex aspect-square items-center justify-center font-medium text-muted-foreground">
             {label}
           </div>
         ))}
@@ -52,21 +53,32 @@ export function YearGridMonthCell({
           const hasEvent = daysWithEvents.has(key);
           const isCurrentMonthDay = day.hasSame(month, "month");
           const isToday = day.hasSame(DateTime.now(), "day");
-          return (
-            <div
-              key={key}
+          const dayButton = (
+            <button
+              type="button"
               className={cn(
-                "flex items-center justify-center rounded",
+                "flex aspect-square w-full items-center justify-center rounded transition-colors hover:bg-muted/50",
                 !isCurrentMonthDay && "text-muted-foreground/50",
-                isToday && "bg-primary text-primary-foreground",
+                isToday && "bg-primary text-primary-foreground hover:bg-primary/90",
                 hasEvent && isCurrentMonthDay && !isToday && "bg-primary/20"
               )}
             >
               {day.day}
-            </div>
+            </button>
+          );
+          return (
+            <DayDetailPopover
+              key={key}
+              day={day}
+              events={events}
+              calendarColors={calendarColors}
+              onEventClick={onEventClick}
+            >
+              {dayButton}
+            </DayDetailPopover>
           );
         })}
       </div>
-    </button>
+    </div>
   );
 }

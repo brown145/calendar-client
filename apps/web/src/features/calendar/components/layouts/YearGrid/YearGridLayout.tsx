@@ -1,14 +1,16 @@
 "use client";
 
+import type { CalendarEventLike } from "@/features/calendar/components/events";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { DateTime } from "luxon";
 import { YearGridMonthCell } from "./YearGridMonthCell";
-import type { CalendarEventLike } from "@/features/calendar/components/events";
 
 export interface YearGridLayoutProps {
   year: number;
   events: CalendarEventLike[];
   selectedDate: DateTime;
-  onMonthClick?: (month: DateTime) => void;
+  calendarColors: Map<string, string>;
+  onEventClick?: (event: CalendarEventLike) => void;
 }
 
 function buildDaysWithEventsSet(events: CalendarEventLike[]): Set<string> {
@@ -32,24 +34,31 @@ export function YearGridLayout({
   year,
   events,
   selectedDate,
-  onMonthClick,
+  calendarColors,
+  onEventClick,
 }: YearGridLayoutProps) {
   const daysWithEvents = buildDaysWithEventsSet(events);
   const months = Array.from({ length: 12 }, (_, i) =>
-    DateTime.fromObject({ year, month: i + 1, day: 1 })
+    DateTime.fromObject({ year, month: i + 1, day: 1 }),
   );
 
   return (
-    <div className="grid grid-cols-2 gap-4 overflow-auto rounded-lg border border-border bg-background p-4 sm:grid-cols-3 lg:grid-cols-4">
-      {months.map((month) => (
-        <YearGridMonthCell
-          key={month.toISO() ?? ""}
-          month={month}
-          daysWithEvents={daysWithEvents}
-          currentDate={selectedDate}
-          onMonthClick={onMonthClick}
-        />
-      ))}
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="grid grid-cols-2 gap-4 rounded-lg bg-background p-4 sm:grid-cols-3 lg:grid-cols-4">
+          {months.map((month) => (
+            <YearGridMonthCell
+              key={month.toISO() ?? ""}
+              month={month}
+              daysWithEvents={daysWithEvents}
+              currentDate={selectedDate}
+              events={events}
+              calendarColors={calendarColors}
+              onEventClick={onEventClick}
+            />
+          ))}
+        </div>
+      </ScrollArea>
     </div>
   );
 }

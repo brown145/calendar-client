@@ -14,7 +14,7 @@ import { MonthGridView } from "./MonthGridView";
 import { YearGridView } from "./YearGridView";
 
 export function CalendarView() {
-  const { state, setViewMode, setSelectedDate } = useViewState();
+  const { state } = useViewState();
   const { data: calendars = [] } = useCalendars();
   const calendarColors = useCalendarColors(calendars);
 
@@ -52,23 +52,18 @@ export function CalendarView() {
   const selectedEventCalendarUrl =
     selectedEvent?.calendarId ?? calendars[0]?.url ?? "";
 
-  const handleYearMonthClick = useCallback(
-    (month: Parameters<typeof setSelectedDate>[0]) => {
-      setSelectedDate(month);
-      setViewMode("month");
-    },
-    [setSelectedDate, setViewMode],
-  );
-
   return (
     <>
       {state.viewMode === "year" && (
-        <YearGridView
-          year={state.selectedDate.year}
-          events={displayEvents}
-          selectedDate={state.selectedDate}
-          onMonthClick={handleYearMonthClick}
-        />
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <YearGridView
+            year={state.selectedDate.year}
+            events={displayEvents}
+            selectedDate={state.selectedDate}
+            calendarColors={calendarColors}
+            onEventClick={handleEventClick}
+          />
+        </div>
       )}
       {state.viewMode === "month" && (
         <div
