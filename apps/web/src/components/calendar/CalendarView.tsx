@@ -1,44 +1,27 @@
 "use client";
 
-import type { EventLike } from "@offline-calendar/ui";
 import { useCallback, useMemo, useState } from "react";
 import { useCalendarColors } from "@/features/calendar/hooks/useCalendarColors";
 import { useCalendars } from "@/features/calendar/hooks/useCalendars";
 import { useEventsRange } from "@/features/calendar/hooks/useEventsRange";
 import { useViewState } from "@/features/calendar/state/viewState";
+import { getRangeForViewMode } from "@/features/calendar/utils/date";
 import { EventEditorModal } from "@/features/calendar/components/EventEditorModal";
-import { CalendarDayViewPlaceholder } from "./CalendarDayViewPlaceholder";
-import { CalendarMonthView } from "./CalendarMonthView";
-import { CalendarWeekViewPlaceholder } from "./CalendarWeekViewPlaceholder";
+import type { CalendarEventLike } from "@/features/calendar/components/events";
+import { MonthGridView } from "./MonthGridView";
+import { HourGridView } from "./HourGridView";
+import { EventListView } from "./EventListView";
+import { YearGridView } from "./YearGridView";
 
 export function CalendarView() {
-  const { state } = useViewState();
+  const { state, setViewMode, setSelectedDate } = useViewState();
   const { data: calendars = [] } = useCalendars();
   const calendarColors = useCalendarColors(calendars);
 
-  const startDate = useMemo(() => {
-    const baseDate = state.selectedDate;
-    switch (state.viewMode) {
-      case "month":
-        return baseDate.startOf("month").startOf("week");
-      case "week":
-        return baseDate.startOf("week");
-      case "day":
-        return baseDate.startOf("day");
-    }
-  }, [state.viewMode, state.selectedDate]);
-
-  const endDate = useMemo(() => {
-    const baseDate = state.selectedDate;
-    switch (state.viewMode) {
-      case "month":
-        return baseDate.endOf("month").endOf("week");
-      case "week":
-        return baseDate.endOf("week");
-      case "day":
-        return baseDate.endOf("day");
-    }
-  }, [state.viewMode, state.selectedDate]);
+  const { start: startDate, end: endDate } = useMemo(
+    () => getRangeForViewMode(state.viewMode, state.selectedDate),
+    [state.viewMode, state.selectedDate]
+  );
 
   const { data: events = [], isLoading } = useEventsRange(startDate, endDate);
 
@@ -47,45 +30,76 @@ export function CalendarView() {
       return [];
     }
     return events.filter((event) =>
-      state.selectedCalendars.includes(event.calendarId),
-    );
+      state.selectedCalendars.includes(event.calendarId)
+    ) as CalendarEventLike[];
   }, [events, state.selectedCalendars]);
 
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
-  const handleEventClick = useCallback((event: EventLike) => {
+  const handleEventClick = useCallback((event: CalendarEventLike) => {
     setSelectedEventId(event.id);
   }, []);
 
   const handleDateClick = useCallback(() => {
     // Reserved for click-to-create interactions.
   }, []);
-  const monthEvents = state.viewMode === "month" && isLoading ? [] : filteredEvents;
+
+  const displayEvents = isLoading ? [] : filteredEvents;
 
   const selectedEvent = selectedEventId
     ? filteredEvents.find((event) => event.id === selectedEventId)
     : null;
   const selectedEventCalendarUrl =
-    selectedEvent?.calendarId || calendars[0]?.url || "";
+    selectedEvent?.calendarId ?? calendars[0]?.url ?? "";
+
+  const handleYearMonthClick = useCallback(
+    (month: Parameters<typeof setSelectedDate>[0]) => {
+      setSelectedDate(month);
+      setViewMode("month");
+    },
+    [setSelectedDate, setViewMode]
+  );
 
   return (
     <>
+      {state.viewMode === "year" && (
+        <YearGridView
+          year={state.selectedDate.year}
+          events={displayEvents}
+          selectedDate={state.selectedDate}
+          onMonthClick={handleYearMonthClick}
+        />
+      )}
       {state.viewMode === "month" && (
-        <CalendarMonthView
+        <MonthGridView
           startDate={startDate}
           endDate={endDate}
-          events={monthEvents}
+          events={displayEvents}
           calendarColors={calendarColors}
           currentMonth={state.selectedDate}
           onEventClick={handleEventClick}
           onDateClick={handleDateClick}
         />
       )}
-      {state.viewMode === "week" && (
-        <CalendarWeekViewPlaceholder selectedDate={state.selectedDate} />
+      {(state.viewMode === "week" ||
+        state.viewMode === "4-day" ||
+        state.viewMode === "day") && (
+        <HourGridView
+          startDate={startDate}
+          endDate={endDate}
+          events={displayEvents}
+          calendarColors={calendarColors}
+          onEventClick={handleEventClick}
+        />
       )}
-      {state.viewMode === "day" && (
-        <CalendarDayViewPlaceholder selectedDate={state.selectedDate} />
+      {state.viewMode === "schedule" && (
+        <EventListView
+          startDate={startDate}
+          endDate={endDate}
+          events={displayEvents}
+          calendarColors={calendarColors}
+          onEventClick={handleEventClick}
+        />
       )}
       {selectedEventId && (
         <EventEditorModal

@@ -5,9 +5,12 @@ import {
   setEventStart,
   setEventEnd,
   setEventLocation,
+  setEventDtstamp,
   getEventStart,
   getEventEnd,
   isAllDay,
+  parseICalString,
+  veventToICalString,
 } from "../model/ICalEvent";
 import { validateVEVENT } from "../validation/validateEvent";
 import { DateTime } from "luxon";
@@ -37,8 +40,9 @@ export interface UpdateEventResult {
 export function executeUpdateEvent(
   command: UpdateEventCommand
 ): UpdateEventResult {
-  // Clone the VEVENT to avoid mutating the original
-  const vevent = command.vevent.clone();
+  // Re-parse from iCal string to get a proper Component (avoids .clone() when vevent comes from another bundle/context and loses prototype)
+  const icalString = veventToICalString(command.vevent);
+  const vevent = parseICalString(icalString);
 
   // Apply updates
   if (command.updates.title !== undefined) {
@@ -111,8 +115,8 @@ export function executeUpdateEvent(
     setEventLocation(vevent, command.updates.location);
   }
 
-  // Update DTSTAMP
-  vevent.updatePropertyWithValue("dtstamp", new Date());
+  // Update DTSTAMP (use ICAL.Time so ical.js serialization does not call .substr on a raw Date)
+  setEventDtstamp(vevent);
 
   // Validate
   const validation = validateVEVENT(vevent);

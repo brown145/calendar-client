@@ -28,12 +28,17 @@ import { Switch } from "@/components/ui/switch";
 import { CalendarList } from "@/features/calendar/components/CalendarList";
 import { EventEditorModal } from "@/features/calendar/components/EventEditorModal";
 import { useCalendars } from "@/features/calendar/hooks/useCalendars";
-import { useClearLocal } from "@/features/calendar/hooks/useClearLocal";
 import { useForceSync } from "@/features/calendar/hooks/useForceSync";
 import {
   ViewStateProvider,
   useViewState,
+  type ViewMode,
 } from "@/features/calendar/state/viewState";
+import {
+  getNextDate,
+  getPrevDate,
+  getDateRangeLabel as getDateRangeLabelUtil,
+} from "@/features/calendar/utils/date";
 import { cn } from "@/lib/utils";
 import {
   ChevronLeft,
@@ -42,7 +47,6 @@ import {
   Plus,
   RefreshCw,
   Settings,
-  Trash2,
 } from "lucide-react";
 import { DateTime } from "luxon";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -53,7 +57,6 @@ function CalendarPage() {
   const { data: calendars = [], isLoading: isCalendarsLoading } =
     useCalendars();
   const forceSync = useForceSync();
-  const clearLocal = useClearLocal();
   const [showNewEventModal, setShowNewEventModal] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -93,51 +96,18 @@ function CalendarPage() {
     window.localStorage.setItem("theme", nextTheme);
   };
 
-  // Navigation helpers
   const navigateDate = (direction: "prev" | "next") => {
-    const increment = direction === "next" ? 1 : -1;
-    let newDate: DateTime;
-
-    switch (state.viewMode) {
-      case "month":
-        newDate = state.selectedDate.plus({ months: increment });
-        break;
-      case "week":
-        newDate = state.selectedDate.plus({ weeks: increment });
-        break;
-      case "day":
-        newDate = state.selectedDate.plus({ days: increment });
-        break;
-    }
-
+    const newDate =
+      direction === "next"
+        ? getNextDate(state.viewMode, state.selectedDate)
+        : getPrevDate(state.viewMode, state.selectedDate);
     setSelectedDate(newDate);
   };
 
-  // Format current date range for display
-  const getDateRangeLabel = () => {
-    switch (state.viewMode) {
-      case "month":
-        return state.selectedDate.toLocaleString({
-          month: "long",
-          year: "numeric",
-        });
-      case "week": {
-        const weekStart = state.selectedDate.startOf("week");
-        const weekEnd = state.selectedDate.endOf("week");
-        if (weekStart.month === weekEnd.month) {
-          return `${weekStart.toLocaleString({ month: "long", day: "numeric" })} - ${weekEnd.toLocaleString({ day: "numeric", year: "numeric" })}`;
-        }
-        return `${weekStart.toLocaleString({ month: "short", day: "numeric" })} - ${weekEnd.toLocaleString({ month: "short", day: "numeric", year: "numeric" })}`;
-      }
-      case "day":
-        return state.selectedDate.toLocaleString({
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        });
-    }
-  };
+  const dateRangeLabel = getDateRangeLabelUtil(
+    state.viewMode,
+    state.selectedDate
+  );
 
   return (
     <>
@@ -282,17 +252,6 @@ function CalendarPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      clearLocal();
-                      setShowUserMenu(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    <span>Clear Local</span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setShowUserMenu(false)}
                     className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
                   >
@@ -333,22 +292,23 @@ function CalendarPage() {
                 </Button>
               </div>
               <div className="text-center text-base font-semibold">
-                {getDateRangeLabel()}
+                {dateRangeLabel}
               </div>
               <div className="flex justify-end">
                 <Select
                   value={state.viewMode}
-                  onValueChange={(value) =>
-                    setViewMode(value as "month" | "week" | "day")
-                  }
+                  onValueChange={(value) => setViewMode(value as ViewMode)}
                 >
                   <SelectTrigger className="h-9 w-[140px] bg-background">
                     <SelectValue placeholder="View" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="year">Year</SelectItem>
                     <SelectItem value="month">Month</SelectItem>
                     <SelectItem value="week">Week</SelectItem>
+                    <SelectItem value="4-day">4-Day</SelectItem>
                     <SelectItem value="day">Day</SelectItem>
+                    <SelectItem value="schedule">Schedule</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

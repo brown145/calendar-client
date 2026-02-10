@@ -52,6 +52,28 @@ export function setEventDescription(vevent: Component, description: string | und
 }
 
 /**
+ * Normalize an iCal property value to a JS Date (avoids ical.js calling .substr on non-strings).
+ */
+function toJSDateFromICalValue(icalTime: unknown): Date | null {
+  if (icalTime && typeof icalTime === "object" && "toJSDate" in icalTime) {
+    const jsDate = (icalTime as { toJSDate: () => Date }).toJSDate();
+    return jsDate instanceof Date && !isNaN(jsDate.getTime()) ? jsDate : null;
+  }
+  if (icalTime instanceof Date && !isNaN(icalTime.getTime())) {
+    return icalTime;
+  }
+  if (typeof icalTime === "string") {
+    const dt = DateTime.fromISO(icalTime);
+    return dt.isValid ? dt.toJSDate() : null;
+  }
+  if (typeof icalTime === "number" && !isNaN(icalTime)) {
+    const d = new Date(icalTime);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  return null;
+}
+
+/**
  * Get the DTSTART (start time) of an event as DateTime
  */
 export function getEventStart(vevent: Component): DateTime {
@@ -61,26 +83,10 @@ export function getEventStart(vevent: Component): DateTime {
   }
 
   const icalTime = dtstart.getFirstValue();
-  
-  // Handle ical.js Time object
-  if (icalTime && typeof icalTime === "object" && "toJSDate" in icalTime) {
-    const jsDate = icalTime.toJSDate();
+  const jsDate = toJSDateFromICalValue(icalTime);
+  if (jsDate) {
     return DateTime.fromJSDate(jsDate);
   }
-  
-  // Handle JavaScript Date object
-  if (icalTime instanceof Date) {
-    return DateTime.fromJSDate(icalTime);
-  }
-  
-  // Handle DATE value (all-day events) - string format
-  if (typeof icalTime === "string") {
-    const date = DateTime.fromISO(icalTime);
-    if (date.isValid) {
-      return date;
-    }
-  }
-
   throw new Error("Invalid DTSTART value");
 }
 
@@ -108,16 +114,17 @@ export function setEventStart(vevent: Component, datetime: DateTime, allDay: boo
     }
   } else {
     // Timed events use DATE-TIME value
-    // Convert to JS Date and then use ical.js Time class
     const jsDate = datetime.toJSDate();
     if (!(jsDate instanceof Date) || isNaN(jsDate.getTime())) {
       throw new Error(`Invalid Date conversion for event start: ${datetime.toString()}`);
     }
-    // Use ical.js Time class to create the time value
     const icalTime = ICAL.Time.fromJSDate(jsDate);
-    // Use addProperty instead of updatePropertyWithValue for Time objects
     vevent.removeAllProperties("dtstart");
     vevent.addPropertyWithValue("dtstart", icalTime);
+    const dtstartProp = vevent.getFirstProperty("dtstart");
+    if (dtstartProp) {
+      dtstartProp.setParameter("value", "DATE-TIME");
+    }
   }
 }
 
@@ -141,26 +148,10 @@ export function getEventEnd(vevent: Component): DateTime {
   }
 
   const icalTime = dtend.getFirstValue();
-  
-  // Handle ical.js Time object
-  if (icalTime && typeof icalTime === "object" && "toJSDate" in icalTime) {
-    const jsDate = icalTime.toJSDate();
+  const jsDate = toJSDateFromICalValue(icalTime);
+  if (jsDate) {
     return DateTime.fromJSDate(jsDate);
   }
-  
-  // Handle JavaScript Date object
-  if (icalTime instanceof Date) {
-    return DateTime.fromJSDate(icalTime);
-  }
-  
-  // Handle DATE value (all-day events) - string format
-  if (typeof icalTime === "string") {
-    const date = DateTime.fromISO(icalTime);
-    if (date.isValid) {
-      return date;
-    }
-  }
-
   throw new Error("Invalid DTEND value");
 }
 
@@ -188,16 +179,17 @@ export function setEventEnd(vevent: Component, datetime: DateTime, allDay: boole
     }
   } else {
     // Timed events use DATE-TIME value
-    // Convert to JS Date and then use ical.js Time class
     const jsDate = datetime.toJSDate();
     if (!(jsDate instanceof Date) || isNaN(jsDate.getTime())) {
       throw new Error(`Invalid Date conversion for event end: ${datetime.toString()}`);
     }
-    // Use ical.js Time class to create the time value
     const icalTime = ICAL.Time.fromJSDate(jsDate);
-    // Use addProperty instead of updatePropertyWithValue for Time objects
     vevent.removeAllProperties("dtend");
     vevent.addPropertyWithValue("dtend", icalTime);
+    const dtendProp = vevent.getFirstProperty("dtend");
+    if (dtendProp) {
+      dtendProp.setParameter("value", "DATE-TIME");
+    }
   }
 }
 
@@ -279,10 +271,18 @@ export function createVEVENT(
   }
 
   // Add DTSTAMP (required by RFC 5545)
-  const dtstampTime = ICAL.Time.fromJSDate(new Date());
-  vevent.addPropertyWithValue("dtstamp", dtstampTime);
+  setEventDtstamp(vevent);
 
   return vevent;
+}
+
+/**
+ * Set DTSTAMP to now (use ICAL.Time so ical.js does not call .substr on a raw Date)
+ */
+export function setEventDtstamp(vevent: Component): void {
+  const dtstampTime = ICAL.Time.fromJSDate(new Date());
+  vevent.removeAllProperties("dtstamp");
+  vevent.addPropertyWithValue("dtstamp", dtstampTime);
 }
 
 /**

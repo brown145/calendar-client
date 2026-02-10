@@ -2,14 +2,21 @@
 
 import { getLogger } from "@offline-calendar/shared";
 import { PollingSyncEngine } from "@offline-calendar/sync-polling";
-import React, { createContext, useContext, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useStore } from "./StoreProvider";
 
 const logger = getLogger();
 
 const SyncEngineContext = createContext<PollingSyncEngine | null>(null);
 
+/** Routes where the sync engine should not run (no polling). Chaos only uses IndexedDB + optional API POST for create. */
+function isChaosRoute(pathname: string | null): boolean {
+  return pathname != null && pathname.startsWith("/dev/chaos");
+}
+
 export function SyncProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const repository = useStore();
   const repositoryRef = useRef(repository);
   const engineRef = useRef<PollingSyncEngine | null>(null);
@@ -20,6 +27,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     handleVisibilityChange: null,
     handleForceSync: null,
   });
+  const [, setEngineReady] = useState(false);
 
   // Update ref when repository changes
   useEffect(() => {
@@ -27,46 +35,45 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   }, [repository]);
 
   useEffect(() => {
-    // Only initialize once, even across Strict Mode remounts
-    // The ref persists across remounts, so this check prevents re-initialization
-    if (engineRef.current) {
+    if (isChaosRoute(pathname)) {
+      if (engineRef.current) {
+        logger.info("On /dev/chaos: stopping sync engine (no polling)");
+        const engine = engineRef.current;
+        engineRef.current = null;
+        if (handlersRef.current.handleVisibilityChange) {
+          document.removeEventListener("visibilitychange", handlersRef.current.handleVisibilityChange);
+        }
+        if (handlersRef.current.handleForceSync) {
+          window.removeEventListener("forceSync", handlersRef.current.handleForceSync);
+        }
+        handlersRef.current = { handleVisibilityChange: null, handleForceSync: null };
+        engine.stop().catch((error) => logger.error("Failed to stop sync engine:", error));
+        setEngineReady(false);
+      }
       return;
     }
 
-    logger.info("Initializing sync engine");
+    let cancelled = false;
 
-    // Initialize sync engine with CalDAV transport
-    // Use dynamic import to avoid SSR issues
+    logger.info("Initializing sync engine (calendar route)");
+
     import("@offline-calendar/sync-polling").then(({ CalDAVTransport }) => {
-      // CalDAVTransport now uses HTTP API routes (/api/sync/pull, /api/sync/push)
-      // Credentials are handled server-side, no need to pass them here
-      logger.info(">> SyncProvider :: initializing CalDAVTransport", {
-        windowOrigin: typeof window !== "undefined" ? window.location.origin : "N/A (SSR)",
-      });
-      
-      const transport = new CalDAVTransport({
-        // baseUrl is optional - defaults to relative URLs
-      });
-      
-      logger.info(">> SyncProvider :: CalDAVTransport created");
+      if (cancelled || engineRef.current) return;
 
+      const transport = new CalDAVTransport({});
       const engine = new PollingSyncEngine({
         transport,
         repository: repositoryRef.current,
-        pollIntervalMs: 30000, // 30 seconds
+        pollIntervalMs: 30000,
       });
 
       engineRef.current = engine;
-
-      // Start the engine
       engine.start().catch((error) => {
         logger.error("Failed to start sync engine:", error);
       });
 
-      // Set up event listeners after engine is created
       const handleVisibilityChange = () => {
         if (document.visibilityState === "visible" && engineRef.current) {
-          logger.info("Tab became visible, forcing sync");
           engineRef.current.forceSync().catch((error) => {
             logger.error("Failed to force sync:", error);
           });
@@ -75,7 +82,6 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
       const handleForceSync = () => {
         if (engineRef.current) {
-          logger.info("Force sync requested via event");
           engineRef.current.forceSync().catch((error) => {
             logger.error("Failed to force sync:", error);
           });
@@ -84,44 +90,47 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
       handlersRef.current.handleVisibilityChange = handleVisibilityChange;
       handlersRef.current.handleForceSync = handleForceSync;
-
       document.addEventListener("visibilitychange", handleVisibilityChange);
       window.addEventListener("forceSync", handleForceSync);
+      setEngineReady(true);
     }).catch((error) => {
       logger.error("Failed to load CalDAV transport:", error);
     });
 
-
-    // Cleanup on page unload (not on component unmount during Strict Mode)
     const handleBeforeUnload = () => {
       if (engineRef.current) {
-        logger.info("Page unloading, cleaning up sync engine");
         if (handlersRef.current.handleVisibilityChange) {
           document.removeEventListener("visibilitychange", handlersRef.current.handleVisibilityChange);
         }
         if (handlersRef.current.handleForceSync) {
           window.removeEventListener("forceSync", handlersRef.current.handleForceSync);
         }
-        engineRef.current.stop().catch((error) => {
-          logger.error("Failed to stop sync engine:", error);
-        });
+        const engine = engineRef.current;
         engineRef.current = null;
-        handlersRef.current = {
-          handleVisibilityChange: null,
-          handleForceSync: null,
-        };
+        handlersRef.current = { handleVisibilityChange: null, handleForceSync: null };
+        engine.stop().catch((error) => logger.error("Failed to stop sync engine:", error));
       }
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
 
     return () => {
-      // Cleanup event listeners on unmount
-      // Note: engine persists across Strict Mode remounts via ref
+      cancelled = true;
       window.removeEventListener("beforeunload", handleBeforeUnload);
+      if (engineRef.current) {
+        if (handlersRef.current.handleVisibilityChange) {
+          document.removeEventListener("visibilitychange", handlersRef.current.handleVisibilityChange);
+        }
+        if (handlersRef.current.handleForceSync) {
+          window.removeEventListener("forceSync", handlersRef.current.handleForceSync);
+        }
+        const engine = engineRef.current;
+        engineRef.current = null;
+        handlersRef.current = { handleVisibilityChange: null, handleForceSync: null };
+        engine.stop().catch((error) => logger.error("Failed to stop sync engine:", error));
+      }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Only run once on mount, use ref for repository
+  }, [pathname]);
 
   return (
     <SyncEngineContext.Provider value={engineRef.current}>

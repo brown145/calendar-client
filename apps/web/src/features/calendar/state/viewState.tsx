@@ -7,7 +7,13 @@ import { useParams, useRouter, usePathname } from "next/navigation";
 
 const logger = getLogger().child({ feature: "calendar", component: "ViewStateProvider" });
 
-export type ViewMode = "month" | "week" | "day";
+export type ViewMode =
+  | "year"
+  | "month"
+  | "week"
+  | "4-day"
+  | "day"
+  | "schedule";
 
 // URL state (in path params)
 export interface URLState {
@@ -45,12 +51,22 @@ export function ViewStateProvider({ children }: { children: ReactNode }) {
   const viewParam = params.view as string;
   const dateParam = params.date as string;
 
+  const parseViewMode = (view: string): ViewMode => {
+    const valid: ViewMode[] = [
+      "year",
+      "month",
+      "week",
+      "4-day",
+      "day",
+      "schedule",
+    ];
+    return valid.includes(view as ViewMode) ? (view as ViewMode) : "month";
+  };
+
   // Initialize URL state from path params
   const [urlState, setUrlState] = useState<URLState>(() => {
-    const viewMode = (viewParam === "month" || viewParam === "week" || viewParam === "day")
-      ? viewParam
-      : "month";
-    
+    const viewMode = parseViewMode(viewParam);
+
     const selectedDate = dateParam
       ? DateTime.fromISO(dateParam)
       : DateTime.now();
@@ -85,10 +101,8 @@ export function ViewStateProvider({ children }: { children: ReactNode }) {
 
   // Sync URL state when path params change
   useEffect(() => {
-    const viewMode = (viewParam === "month" || viewParam === "week" || viewParam === "day")
-      ? viewParam
-      : "month";
-    
+    const viewMode = parseViewMode(viewParam);
+
     const selectedDate = dateParam
       ? DateTime.fromISO(dateParam)
       : DateTime.now();
