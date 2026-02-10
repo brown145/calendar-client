@@ -1,6 +1,7 @@
 "use client";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useEffect, type CSSProperties } from "react";
 import { useCalendarColors } from "../hooks/useCalendarColors";
@@ -50,7 +51,16 @@ export function CalendarList({ className }: CalendarListProps) {
   };
 
   if (isLoading) {
-    return <div className={cn("p-2 text-sm text-muted-foreground", className)}>Loading calendars...</div>;
+    return (
+      <div className={cn("space-y-1 p-1", className)}>
+        {Array.from({ length: 5 }).map((_, index) => (
+          <div key={index} className="flex items-center gap-2 rounded-md px-2 py-1.5">
+            <Skeleton className="h-4 w-4 shrink-0 rounded-sm" />
+            <Skeleton className="h-4 w-32" />
+          </div>
+        ))}
+      </div>
+    );
   }
 
   return (

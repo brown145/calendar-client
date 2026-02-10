@@ -1,8 +1,9 @@
 "use client";
 
+import { CalendarView } from "@/components/calendar/CalendarView";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Calendar as MiniCalendar } from "@/components/ui/calendar";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Select,
   SelectContent,
@@ -10,7 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import {
   Sidebar,
   SidebarContent,
@@ -23,22 +23,35 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { CalendarGrid } from "@/features/calendar/components/CalendarGrid";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { CalendarList } from "@/features/calendar/components/CalendarList";
 import { EventEditorModal } from "@/features/calendar/components/EventEditorModal";
 import { useCalendars } from "@/features/calendar/hooks/useCalendars";
 import { useClearLocal } from "@/features/calendar/hooks/useClearLocal";
 import { useForceSync } from "@/features/calendar/hooks/useForceSync";
+import {
+  ViewStateProvider,
+  useViewState,
+} from "@/features/calendar/state/viewState";
 import { cn } from "@/lib/utils";
-import { ViewStateProvider, useViewState } from "@/features/calendar/state/viewState";
-import { ChevronLeft, ChevronRight, LogOut, Plus, RefreshCw, Settings, Trash2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Settings,
+  Trash2,
+} from "lucide-react";
 import { DateTime } from "luxon";
 import { Suspense, useEffect, useRef, useState } from "react";
 
 function CalendarPage() {
   const { state, setSelectedDate, setViewMode, setOpenEditorEventId } =
     useViewState();
-  const { data: calendars = [] } = useCalendars();
+  const { data: calendars = [], isLoading: isCalendarsLoading } =
+    useCalendars();
   const forceSync = useForceSync();
   const clearLocal = useClearLocal();
   const [showNewEventModal, setShowNewEventModal] = useState(false);
@@ -51,9 +64,7 @@ function CalendarPage() {
   useEffect(() => {
     const storedTheme = window.localStorage.getItem("theme");
     const initialTheme =
-      storedTheme === "dark" || storedTheme === "light"
-        ? storedTheme
-        : "dark";
+      storedTheme === "dark" || storedTheme === "light" ? storedTheme : "dark";
 
     document.documentElement.classList.toggle("dark", initialTheme === "dark");
     setTheme(initialTheme);
@@ -106,7 +117,10 @@ function CalendarPage() {
   const getDateRangeLabel = () => {
     switch (state.viewMode) {
       case "month":
-        return state.selectedDate.toLocaleString({ month: "long", year: "numeric" });
+        return state.selectedDate.toLocaleString({
+          month: "long",
+          year: "numeric",
+        });
       case "week": {
         const weekStart = state.selectedDate.startOf("week");
         const weekEnd = state.selectedDate.endOf("week");
@@ -116,14 +130,23 @@ function CalendarPage() {
         return `${weekStart.toLocaleString({ month: "short", day: "numeric" })} - ${weekEnd.toLocaleString({ month: "short", day: "numeric", year: "numeric" })}`;
       }
       case "day":
-        return state.selectedDate.toLocaleString({ weekday: "long", month: "long", day: "numeric", year: "numeric" });
+        return state.selectedDate.toLocaleString({
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        });
     }
   };
 
   return (
     <>
       <SidebarProvider>
-        <Sidebar variant="inset" collapsible="icon">
+        <Sidebar
+          variant="inset"
+          collapsible="icon"
+          data-calendar-loading={isCalendarsLoading ? "true" : "false"}
+        >
           <SidebarHeader className="group-data-[collapsible=icon]:items-center">
             <div className="flex h-9 items-center px-2 py-0.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
               <div className="text-2xl font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
@@ -136,7 +159,9 @@ function CalendarPage() {
               className="mx-2 h-10 gap-2 font-bold group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:p-0"
             >
               <Plus className="h-4 w-4 shrink-0" />
-              <span className="group-data-[collapsible=icon]:hidden">New Event</span>
+              <span className="group-data-[collapsible=icon]:hidden">
+                New Event
+              </span>
             </Button>
             <div className="rounded-xl px-1 py-2 group-data-[collapsible=icon]:hidden">
               <MiniCalendar
@@ -151,33 +176,63 @@ function CalendarPage() {
                 className="w-full rounded-lg bg-transparent p-0"
                 classNames={{
                   nav: "absolute right-1 top-0 flex items-center gap-1",
-                  month_caption: "flex h-8 w-full items-center justify-start px-2 pr-16",
-                  caption_label: "text-sm font-semibold text-sidebar-foreground",
+                  month_caption:
+                    "flex h-8 w-full items-center justify-start px-2 pr-16",
+                  caption_label:
+                    "text-sm font-semibold text-sidebar-foreground",
                 }}
               />
             </div>
           </SidebarHeader>
           <SidebarContent>
-            <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-              <SidebarGroupLabel className="text-sm font-semibold text-sidebar-foreground">
-                Calendars
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <CalendarList />
-              </SidebarGroupContent>
-            </SidebarGroup>
+            {isCalendarsLoading ? (
+              <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+                <SidebarGroupLabel className="text-sm font-semibold text-sidebar-foreground">
+                  Calendars
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <div className="space-y-1 p-1">
+                    {Array.from({ length: 5 }).map((_, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-2 rounded-md px-2 py-1.5"
+                      >
+                        <Skeleton className="h-4 w-4 shrink-0 rounded-sm" />
+                        <Skeleton className="h-4 w-32" />
+                      </div>
+                    ))}
+                  </div>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ) : (
+              <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+                <SidebarGroupLabel className="text-sm font-semibold text-sidebar-foreground">
+                  Calendars
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <CalendarList />
+                </SidebarGroupContent>
+              </SidebarGroup>
+            )}
           </SidebarContent>
           <SidebarFooter>
-            <div ref={userMenuRef} className="relative w-full group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
+            <div
+              ref={userMenuRef}
+              className="relative w-full group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center"
+            >
               <Button
                 variant="ghost"
                 className="w-full justify-start gap-2 rounded-lg group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
                 onClick={() => setShowUserMenu((open) => !open)}
               >
                 <Avatar className="h-6 w-6">
-                  <AvatarFallback className="text-[10px] font-medium">SB</AvatarFallback>
+                  <AvatarFallback className="text-[10px] font-medium">
+                    SB
+                  </AvatarFallback>
                 </Avatar>
-                <span className="group-data-[collapsible=icon]:hidden">Settings</span>
+                <span className="group-data-[collapsible=icon]:hidden">
+                  Settings
+                </span>
               </Button>
               <div
                 className={cn(
@@ -188,7 +243,9 @@ function CalendarPage() {
                 <div className="space-y-2 pb-2 text-muted-foreground">
                   <div className="flex items-center gap-2 px-2 text-sm">
                     <Avatar className="h-6 w-6">
-                      <AvatarFallback className="text-[10px] font-medium">SB</AvatarFallback>
+                      <AvatarFallback className="text-[10px] font-medium">
+                        SB
+                      </AvatarFallback>
                     </Avatar>
                     <span>scott@getclockwise.com</span>
                   </div>
@@ -206,7 +263,9 @@ function CalendarPage() {
                     </div>
                     <Switch
                       checked={theme === "dark"}
-                      onCheckedChange={(checked) => setAppTheme(checked ? "dark" : "light")}
+                      onCheckedChange={(checked) =>
+                        setAppTheme(checked ? "dark" : "light")
+                      }
                       aria-label="Toggle dark mode"
                     />
                   </div>
@@ -249,29 +308,29 @@ function CalendarPage() {
           <header className="px-4 py-3 sm:px-6">
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
               <div className="flex items-center gap-2">
-              <Button
-                onClick={() => setSelectedDate(DateTime.now())}
-                variant="outline"
-                className="h-9 px-4"
-              >
-                Today
-              </Button>
-              <Button
-                onClick={() => navigateDate("prev")}
-                variant="outline"
-                size="icon"
-                aria-label="Previous"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                onClick={() => navigateDate("next")}
-                variant="outline"
-                size="icon"
-                aria-label="Next"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
+                <Button
+                  onClick={() => setSelectedDate(DateTime.now())}
+                  variant="outline"
+                  className="h-9 px-4"
+                >
+                  Today
+                </Button>
+                <Button
+                  onClick={() => navigateDate("prev")}
+                  variant="outline"
+                  size="icon"
+                  aria-label="Previous"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  onClick={() => navigateDate("next")}
+                  variant="outline"
+                  size="icon"
+                  aria-label="Next"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
               </div>
               <div className="text-center text-base font-semibold">
                 {getDateRangeLabel()}
@@ -279,7 +338,9 @@ function CalendarPage() {
               <div className="flex justify-end">
                 <Select
                   value={state.viewMode}
-                  onValueChange={(value) => setViewMode(value as "month" | "week" | "day")}
+                  onValueChange={(value) =>
+                    setViewMode(value as "month" | "week" | "day")
+                  }
                 >
                   <SelectTrigger className="h-9 w-[140px] bg-background">
                     <SelectValue placeholder="View" />
@@ -294,7 +355,7 @@ function CalendarPage() {
             </div>
           </header>
           <div className="flex-1 px-6 py-2">
-            <CalendarGrid />
+            <CalendarView />
           </div>
         </SidebarInset>
       </SidebarProvider>
@@ -319,7 +380,13 @@ function CalendarPage() {
 
 export default function CalendarViewPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background">Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background">
+          Loading...
+        </div>
+      }
+    >
       <ViewStateProvider>
         <CalendarPage />
       </ViewStateProvider>
