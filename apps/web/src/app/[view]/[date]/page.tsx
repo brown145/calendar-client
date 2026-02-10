@@ -111,7 +111,7 @@ function CalendarPage() {
 
   return (
     <>
-      <SidebarProvider>
+      <SidebarProvider className="h-svh max-h-svh overflow-hidden">
         <Sidebar
           variant="inset"
           collapsible="icon"
@@ -263,7 +263,7 @@ function CalendarPage() {
             </div>
           </SidebarFooter>
         </Sidebar>
-        <SidebarInset className="border-l border-border md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:mb-2 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:rounded-bl-xl md:peer-data-[variant=inset]:shadow-none">
+        <SidebarInset className="min-h-0 overflow-hidden border-l border-border md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:mb-2 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:rounded-bl-xl md:peer-data-[variant=inset]:shadow-none">
           <header className="px-4 py-3 sm:px-6">
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
               <div className="flex items-center gap-2">
@@ -314,7 +314,7 @@ function CalendarPage() {
               </div>
             </div>
           </header>
-          <div className="flex-1 px-6 py-2">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-2">
             <CalendarView />
           </div>
         </SidebarInset>

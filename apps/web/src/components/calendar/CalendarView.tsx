@@ -1,16 +1,16 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { EventEditorModal } from "@/features/calendar/components/EventEditorModal";
+import type { CalendarEventLike } from "@/features/calendar/components/events";
 import { useCalendarColors } from "@/features/calendar/hooks/useCalendarColors";
 import { useCalendars } from "@/features/calendar/hooks/useCalendars";
 import { useEventsRange } from "@/features/calendar/hooks/useEventsRange";
 import { useViewState } from "@/features/calendar/state/viewState";
 import { getRangeForViewMode } from "@/features/calendar/utils/date";
-import { EventEditorModal } from "@/features/calendar/components/EventEditorModal";
-import type { CalendarEventLike } from "@/features/calendar/components/events";
-import { MonthGridView } from "./MonthGridView";
-import { HourGridView } from "./HourGridView";
+import { useCallback, useMemo, useState } from "react";
+import { DaysGridView } from "./DaysGridView";
 import { EventListView } from "./EventListView";
+import { MonthGridView } from "./MonthGridView";
 import { YearGridView } from "./YearGridView";
 
 export function CalendarView() {
@@ -20,7 +20,7 @@ export function CalendarView() {
 
   const { start: startDate, end: endDate } = useMemo(
     () => getRangeForViewMode(state.viewMode, state.selectedDate),
-    [state.viewMode, state.selectedDate]
+    [state.viewMode, state.selectedDate],
   );
 
   const { data: events = [], isLoading } = useEventsRange(startDate, endDate);
@@ -30,7 +30,7 @@ export function CalendarView() {
       return [];
     }
     return events.filter((event) =>
-      state.selectedCalendars.includes(event.calendarId)
+      state.selectedCalendars.includes(event.calendarId),
     ) as CalendarEventLike[];
   }, [events, state.selectedCalendars]);
 
@@ -57,7 +57,7 @@ export function CalendarView() {
       setSelectedDate(month);
       setViewMode("month");
     },
-    [setSelectedDate, setViewMode]
+    [setSelectedDate, setViewMode],
   );
 
   return (
@@ -84,13 +84,18 @@ export function CalendarView() {
       {(state.viewMode === "week" ||
         state.viewMode === "4-day" ||
         state.viewMode === "day") && (
-        <HourGridView
-          startDate={startDate}
-          endDate={endDate}
-          events={displayEvents}
-          calendarColors={calendarColors}
-          onEventClick={handleEventClick}
-        />
+        <div
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          data-id="calendar-hour-view"
+        >
+          <DaysGridView
+            startDate={startDate}
+            endDate={endDate}
+            events={displayEvents}
+            calendarColors={calendarColors}
+            onEventClick={handleEventClick}
+          />
+        </div>
       )}
       {state.viewMode === "schedule" && (
         <EventListView

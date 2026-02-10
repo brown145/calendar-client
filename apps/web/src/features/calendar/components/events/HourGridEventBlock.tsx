@@ -31,6 +31,8 @@ export function HourGridEventBlock({
   return (
     <button
       type="button"
+      data-id="hour-grid-event-block"
+      data-event-id={event.id}
       onClick={onClick}
       className={cn(
         "absolute left-0 top-0 min-w-0 overflow-hidden rounded border border-black/10 px-1.5 py-0.5 text-left text-xs transition-opacity hover:opacity-90 dark:border-white/10",

@@ -1,8 +1,8 @@
 "use client";
 
-import type { DateTime } from "luxon";
-import { HourGridLayout } from "@/features/calendar/components/layouts/HourGrid";
 import type { CalendarEventLike } from "@/features/calendar/components/events";
+import { HourGridLayout } from "@/features/calendar/components/layouts/HourGrid";
+import type { DateTime } from "luxon";
 
 export interface HourGridViewProps {
   startDate: DateTime;
@@ -12,7 +12,7 @@ export interface HourGridViewProps {
   onEventClick?: (event: CalendarEventLike) => void;
 }
 
-export function HourGridView({
+export function DaysGridView({
   startDate,
   endDate,
   events,

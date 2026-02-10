@@ -8,11 +8,18 @@ import {
 } from "@/features/calendar/utils/events";
 import { AllDayEventBar } from "@/features/calendar/components/events";
 import type { CalendarEventLike } from "@/features/calendar/components/events";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
 import { HourGridTimedBlock } from "./HourGridTimedBlock";
 
 const HOURS_VISIBLE = 24;
 const PX_PER_HOUR = 60;
 const TIMED_AREA_HEIGHT = HOURS_VISIBLE * PX_PER_HOUR;
+/** Hours we show labels for: 1–12 am (noon), 1–11 pm (omit 12am at start of day only) */
+const LABEL_HOURS = [
+  ...Array.from({ length: 12 }, (_, i) => i + 1),
+  ...Array.from({ length: 11 }, (_, i) => i + 13),
+];
 
 export interface HourGridLayoutProps {
   startDate: DateTime;
@@ -45,22 +52,31 @@ export function HourGridLayout({
 }: HourGridLayoutProps) {
   const days = getDaysInRange(startDate, endDate);
 
+  const gridCols = `60px repeat(${days.length}, minmax(0, 1fr))`;
+
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-background">
-      {/* Day headers */}
+    <div
+      data-id="hour-grid"
+      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background"
+    >
+      {/* Fixed header: does not scroll; reserve space for scrollbar so columns align */}
       <div
+        data-id="hour-grid-header"
         className="grid flex-shrink-0 border-b border-border bg-muted/50"
-        style={{
-          gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))`,
-        }}
+        style={{ gridTemplateColumns: gridCols }}
       >
-        <div className="p-2 text-center text-sm font-medium text-muted-foreground">
-          {/* Time column label - empty or "Time" */}
-        </div>
-        {days.map((day) => (
+        <div
+          data-id="hour-grid-header-time-cell"
+          className="border-r border-border p-2 text-center text-sm font-medium text-muted-foreground"
+        />
+        {days.map((day, dayIndex) => (
           <div
             key={day.toISODate() ?? ""}
-            className="border-l border-border p-2 text-center text-sm font-semibold"
+            data-id={`hour-grid-header-day-${dayIndex}`}
+            className={cn(
+              "p-2 text-center text-sm font-semibold",
+              dayIndex === 0 ? "" : "border-l border-border"
+            )}
           >
             <div className="text-muted-foreground">
               {day.toFormat("EEE")}
@@ -70,23 +86,26 @@ export function HourGridLayout({
         ))}
       </div>
 
-      {/* All-day row */}
+      {/* Fixed all-day row: does not scroll; reserve space for scrollbar */}
       <div
-        className="grid flex-shrink-0 border-b border-border"
-        style={{
-          gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))`,
-        }}
+        data-id="hour-grid-all-day"
+        className="grid flex-shrink-0 border-b border-border bg-background"
+        style={{ gridTemplateColumns: gridCols }}
       >
-        <div className="border-r border-border p-1 text-xs text-muted-foreground">
+        <div
+          data-id="hour-grid-all-day-time-cell"
+          className="border-r border-border p-1 text-xs text-muted-foreground"
+        >
           All day
         </div>
-        {days.map((day) => {
+        {days.map((day, dayIndex) => {
           const dayEvents = getEventsForDay(day, events);
           const { allDay: allDayEvents } = groupAllDayVsTimed(dayEvents);
           return (
             <div
               key={day.toISODate() ?? ""}
-              className="min-h-[36px] border-l border-border"
+              data-id={`hour-grid-all-day-day-${dayIndex}`}
+              className={cn("min-h-[36px]", dayIndex === 0 ? "" : "border-l border-border")}
             >
               <AllDayEventBar
                 events={allDayEvents}
@@ -99,36 +118,39 @@ export function HourGridLayout({
         })}
       </div>
 
-      {/* Timed area - scrollable */}
-      <div className="flex-1 overflow-auto">
+      {/* Only the hourly grid scrolls (shadcn ScrollArea); fills remaining height */}
+      <ScrollArea
+        data-id="hour-grid-scroll"
+        className="min-h-0 flex-1"
+      >
         <div
+          data-id="hour-grid-timed"
           className="grid"
           style={{
-            gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: gridCols,
             minHeight: TIMED_AREA_HEIGHT,
           }}
         >
-          {/* Time labels */}
-          <div className="relative border-r border-border">
-            {Array.from({ length: HOURS_VISIBLE + 1 }, (_, i) => (
+          {/* Time column */}
+          <div
+            data-id="hour-grid-time-column"
+            className="relative border-r border-border"
+            style={{ minHeight: TIMED_AREA_HEIGHT }}
+          >
+            {LABEL_HOURS.map((i) => (
               <div
                 key={i}
-                className="absolute left-1 text-xs text-muted-foreground"
-                style={{ top: i * PX_PER_HOUR - 6 }}
+                data-id={`hour-grid-hour-label-${i}`}
+                className="absolute left-1 text-xs text-muted-foreground leading-none"
+                style={{ top: `calc(${(i / 24) * 100}% + 4px)` }}
               >
-                {i === 0
-                  ? "12 am"
-                  : i === 12
-                    ? "12 pm"
-                    : i < 12
-                      ? `${i} am`
-                      : `${i - 12} pm`}
+                {i < 12 ? `${i} am` : i === 12 ? "12 pm" : `${i - 12} pm`}
               </div>
             ))}
           </div>
 
           {/* Day columns with timed events */}
-          {days.map((day) => {
+          {days.map((day, dayIndex) => {
             const dayEvents = getEventsForDay(day, events);
             const { timed: timedEvents } = groupAllDayVsTimed(dayEvents);
             const dayStart = day.startOf("day");
@@ -139,20 +161,18 @@ export function HourGridLayout({
             return (
               <div
                 key={day.toISODate() ?? ""}
-                className="relative border-l border-border"
+                data-id={`hour-grid-day-column-${dayIndex}`}
+                className={cn("relative", dayIndex === 0 ? "" : "border-l border-border")}
                 style={{ minHeight: TIMED_AREA_HEIGHT }}
               >
-                {/* Hour lines */}
                 {Array.from({ length: HOURS_VISIBLE }, (_, i) => (
                   <div
                     key={i}
+                    data-id={`hour-grid-hour-line-${i}`}
                     className="absolute left-0 right-0 border-t border-border/50"
-                    style={{
-                      top: (i + 1) * PX_PER_HOUR,
-                    }}
+                    style={{ top: `${((i + 1) / 24) * 100}%` }}
                   />
                 ))}
-                {/* Event blocks - absolutely positioned within this column */}
                 {slots.map((slot) => {
                   const event = eventById.get(slot.eventId);
                   if (!event) return null;
@@ -170,7 +190,7 @@ export function HourGridLayout({
             );
           })}
         </div>
-      </div>
+      </ScrollArea>
     </div>
   );
 }
