@@ -218,6 +218,13 @@
   --shadow-2xl: var(--shadow-2xl);
 }
 
+/* Radix ScrollArea: viewport's inner wrapper doesn't get height by default; allow flex children to fill so layout works (e.g. month grid). */
+[data-radix-scroll-area-viewport] > div {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 100% !important;
+}
+
 @layer base {
   * {
     @apply border-border;

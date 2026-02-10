@@ -1,10 +1,17 @@
 "use client";
 
 import { DateTime } from "luxon";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DayGridEventChip } from "@/features/calendar/components/events";
 import type { CalendarEventLike } from "@/features/calendar/components/events";
+import { cn } from "@/lib/utils";
 
-const MAX_VISIBLE_EVENTS = 3;
+/** Fallback height (px) per event row when we can't measure (no events or not yet laid out). */
+const FALLBACK_ROW_HEIGHT_PX = 28;
+/** Gap between event rows (matches space-y-1). */
+const ROW_GAP_PX = 4;
+/** Debounce delay for resize recalculation (ms). */
+const RESIZE_DEBOUNCE_MS = 150;
 
 interface MonthGridDayCellProps {
   day: DateTime;
@@ -31,6 +38,15 @@ function getEventsForDay(day: DateTime, events: CalendarEventLike[]): CalendarEv
   });
 }
 
+function computeMaxVisible(container: HTMLDivElement): number {
+  const availableHeight = container.clientHeight;
+  const firstChild = container.firstElementChild as HTMLElement | null;
+  const rowHeight =
+    (firstChild ? firstChild.offsetHeight + ROW_GAP_PX : FALLBACK_ROW_HEIGHT_PX + ROW_GAP_PX);
+  if (rowHeight <= 0) return 0;
+  return Math.max(0, Math.floor(availableHeight / rowHeight));
+}
+
 export function MonthGridDayCell({
   day,
   events,
@@ -43,11 +59,48 @@ export function MonthGridDayCell({
   const dayEvents = getEventsForDay(day, events);
   const isToday = day.hasSame(DateTime.now(), "day");
   const isCurrentMonth = day.hasSame(currentMonth, "month");
-  const visible = dayEvents.slice(0, MAX_VISIBLE_EVENTS);
-  const moreCount = dayEvents.length - MAX_VISIBLE_EVENTS;
+  const isFirstInRow = cellIndex % 7 === 0;
+
+  const eventsContainerRef = useRef<HTMLDivElement>(null);
+  const [maxVisible, setMaxVisible] = useState(() => 3);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const updateMaxVisible = useCallback(() => {
+    const el = eventsContainerRef.current;
+    if (!el) return;
+    const next = computeMaxVisible(el);
+    setMaxVisible((prev) => (next !== prev ? next : prev));
+  }, []);
+
+  useEffect(() => {
+    const el = eventsContainerRef.current;
+    if (!el) return;
+
+    const scheduleUpdate = () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null;
+        updateMaxVisible();
+      }, RESIZE_DEBOUNCE_MS);
+    };
+
+    const observer = new ResizeObserver(scheduleUpdate);
+    observer.observe(el);
+    updateMaxVisible();
+
+    return () => {
+      observer.disconnect();
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [updateMaxVisible, dayEvents.length]);
+
+  /* Show as many events as fit; "X more" is a single compact line so it often fits in remaining space. */
+  const visible = dayEvents.slice(0, maxVisible);
+  const moreCount = dayEvents.length - maxVisible;
 
   return (
     <div
+      data-id={`month-grid-day-cell-${cellIndex}`}
       role="button"
       tabIndex={0}
       onClick={() => onDateClick?.(day)}
@@ -57,22 +110,27 @@ export function MonthGridDayCell({
           onDateClick?.(day);
         }
       }}
-      className={`min-h-[100px] cursor-pointer border-b border-border bg-transparent p-2 transition-colors hover:bg-muted/30 ${
-        (cellIndex + 1) % 7 === 0 ? "" : "border-r"
-      }`}
+      className={cn(
+        "flex min-h-0 flex-col cursor-pointer border-b border-border bg-transparent p-2 transition-colors hover:bg-muted/30",
+        isFirstInRow ? "" : "border-l border-border"
+      )}
     >
       <div
-        className={`text-sm font-medium mb-1 ${
+        className={cn(
+          "text-sm font-medium mb-1 flex-shrink-0",
           isToday
             ? "flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground"
             : isCurrentMonth
               ? "text-foreground"
               : "text-muted-foreground"
-        }`}
+        )}
       >
         {day.day}
       </div>
-      <div className="space-y-1">
+      <div
+        ref={eventsContainerRef}
+        className="min-h-0 flex-1 space-y-1 overflow-hidden"
+      >
         {visible.map((event) => (
           <span key={event.id} onClick={(e) => e.stopPropagation()}>
             <DayGridEventChip
