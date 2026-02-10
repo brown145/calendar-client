@@ -1,14 +1,14 @@
 "use client";
 
-import { DateTime } from "luxon";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import type { CalendarEventLike } from "@/features/calendar/components/events";
 import {
   getDaysInRange,
   WEEKDAY_LABELS_LONG,
 } from "@/features/calendar/utils/date";
-import { MonthGridDayCell } from "./MonthGridDayCell";
-import type { CalendarEventLike } from "@/features/calendar/components/events";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { DateTime } from "luxon";
+import { MonthGridDayCell } from "./MonthGridDayCell";
 
 /** Minimum height per week row so day cells have room and "N more" is less likely. */
 const MIN_ROW_HEIGHT_PX = 120;
@@ -38,7 +38,7 @@ export function MonthGridLayout({
   return (
     <div
       data-id="month-grid"
-      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background"
+      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-background"
     >
       {/* Fixed header: does not scroll; same 7-column grid for alignment */}
       <div
@@ -51,7 +51,7 @@ export function MonthGridLayout({
             data-id={`month-grid-header-${dayIndex}`}
             className={cn(
               "p-2 text-center text-sm font-semibold tracking-wide text-foreground",
-              dayIndex === 0 ? "" : "border-l border-border"
+              dayIndex === 0 ? "" : "border-l border-border",
             )}
           >
             {day}
@@ -83,6 +83,7 @@ export function MonthGridLayout({
                 onEventClick={onEventClick}
                 onDateClick={onDateClick}
                 cellIndex={index}
+                totalDays={days.length}
               />
             ))}
           </div>

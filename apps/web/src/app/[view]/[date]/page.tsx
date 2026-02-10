@@ -30,14 +30,14 @@ import { EventEditorModal } from "@/features/calendar/components/EventEditorModa
 import { useCalendars } from "@/features/calendar/hooks/useCalendars";
 import { useForceSync } from "@/features/calendar/hooks/useForceSync";
 import {
-  ViewStateProvider,
   useViewState,
+  ViewStateProvider,
   type ViewMode,
 } from "@/features/calendar/state/viewState";
 import {
+  getDateRangeLabel as getDateRangeLabelUtil,
   getNextDate,
   getPrevDate,
-  getDateRangeLabel as getDateRangeLabelUtil,
   getWeekdayShortLabel,
   WEEK_STARTS_ON,
 } from "@/features/calendar/utils/date";
@@ -108,7 +108,7 @@ function CalendarPage() {
 
   const dateRangeLabel = getDateRangeLabelUtil(
     state.viewMode,
-    state.selectedDate
+    state.selectedDate,
   );
 
   return (
@@ -269,7 +269,7 @@ function CalendarPage() {
           </SidebarFooter>
         </Sidebar>
         <SidebarInset className="min-h-0 overflow-hidden border-l border-border md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:mb-2 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:rounded-bl-xl md:peer-data-[variant=inset]:shadow-none">
-          <header className="px-4 py-3 sm:px-6">
+          <header className="px-3 py-3">
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
               <div className="flex items-center gap-2">
                 <Button
@@ -319,7 +319,7 @@ function CalendarPage() {
               </div>
             </div>
           </header>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-2">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3">
             <CalendarView />
           </div>
         </SidebarInset>

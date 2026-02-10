@@ -22,6 +22,8 @@ interface MonthGridDayCellProps {
   onDateClick?: (date: DateTime) => void;
   /** Index in the flat grid (0-based); used for border styling. */
   cellIndex: number;
+  /** Total number of day cells (used to detect last row for border styling). */
+  totalDays: number;
 }
 
 function getEventsForDay(day: DateTime, events: CalendarEventLike[]): CalendarEventLike[] {
@@ -55,11 +57,13 @@ export function MonthGridDayCell({
   onEventClick,
   onDateClick,
   cellIndex,
+  totalDays,
 }: MonthGridDayCellProps) {
   const dayEvents = getEventsForDay(day, events);
   const isToday = day.hasSame(DateTime.now(), "day");
   const isCurrentMonth = day.hasSame(currentMonth, "month");
   const isFirstInRow = cellIndex % 7 === 0;
+  const isLastRow = cellIndex >= totalDays - 7;
 
   const eventsContainerRef = useRef<HTMLDivElement>(null);
   const [maxVisible, setMaxVisible] = useState(() => 3);
@@ -111,7 +115,8 @@ export function MonthGridDayCell({
         }
       }}
       className={cn(
-        "flex min-h-0 flex-col cursor-pointer border-b border-border bg-transparent p-2 transition-colors hover:bg-muted/30",
+        "flex min-h-0 flex-col cursor-pointer bg-transparent p-2 transition-colors hover:bg-muted/30",
+        !isLastRow && "border-b border-border",
         isFirstInRow ? "" : "border-l border-border"
       )}
     >

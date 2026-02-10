@@ -1,15 +1,15 @@
 "use client";
 
-import { DateTime } from "luxon";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import type { CalendarEventLike } from "@/features/calendar/components/events";
+import { AllDayEventBar } from "@/features/calendar/components/events";
 import { getDaysInRange } from "@/features/calendar/utils/date";
 import {
-  groupAllDayVsTimed,
   computeHourGridLayout,
+  groupAllDayVsTimed,
 } from "@/features/calendar/utils/events";
-import { AllDayEventBar } from "@/features/calendar/components/events";
-import type { CalendarEventLike } from "@/features/calendar/components/events";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { DateTime } from "luxon";
 import { HourGridTimedBlock } from "./HourGridTimedBlock";
 
 const HOURS_VISIBLE = 24;
@@ -29,7 +29,10 @@ export interface HourGridLayoutProps {
   onEventClick?: (event: CalendarEventLike) => void;
 }
 
-function getEventsForDay(day: DateTime, events: CalendarEventLike[]): CalendarEventLike[] {
+function getEventsForDay(
+  day: DateTime,
+  events: CalendarEventLike[],
+): CalendarEventLike[] {
   const dayStart = day.startOf("day");
   const dayEnd = day.endOf("day");
   return events.filter((event) => {
@@ -57,7 +60,7 @@ export function HourGridLayout({
   return (
     <div
       data-id="hour-grid"
-      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background"
+      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-background"
     >
       {/* Fixed header: does not scroll; reserve space for scrollbar so columns align */}
       <div
@@ -75,12 +78,10 @@ export function HourGridLayout({
             data-id={`hour-grid-header-day-${dayIndex}`}
             className={cn(
               "p-2 text-center text-sm font-semibold",
-              dayIndex === 0 ? "" : "border-l border-border"
+              dayIndex === 0 ? "" : "border-l border-border",
             )}
           >
-            <div className="text-muted-foreground">
-              {day.toFormat("EEE")}
-            </div>
+            <div className="text-muted-foreground">{day.toFormat("EEE")}</div>
             <div>{day.toFormat("d")}</div>
           </div>
         ))}
@@ -105,7 +106,10 @@ export function HourGridLayout({
             <div
               key={day.toISODate() ?? ""}
               data-id={`hour-grid-all-day-day-${dayIndex}`}
-              className={cn("min-h-[36px]", dayIndex === 0 ? "" : "border-l border-border")}
+              className={cn(
+                "min-h-[36px]",
+                dayIndex === 0 ? "" : "border-l border-border",
+              )}
             >
               <AllDayEventBar
                 events={allDayEvents}
@@ -119,10 +123,7 @@ export function HourGridLayout({
       </div>
 
       {/* Only the hourly grid scrolls (shadcn ScrollArea); fills remaining height */}
-      <ScrollArea
-        data-id="hour-grid-scroll"
-        className="min-h-0 flex-1"
-      >
+      <ScrollArea data-id="hour-grid-scroll" className="min-h-0 flex-1">
         <div
           data-id="hour-grid-timed"
           className="grid"
@@ -162,7 +163,10 @@ export function HourGridLayout({
               <div
                 key={day.toISODate() ?? ""}
                 data-id={`hour-grid-day-column-${dayIndex}`}
-                className={cn("relative", dayIndex === 0 ? "" : "border-l border-border")}
+                className={cn(
+                  "relative",
+                  dayIndex === 0 ? "" : "border-l border-border",
+                )}
                 style={{ minHeight: TIMED_AREA_HEIGHT }}
               >
                 {Array.from({ length: HOURS_VISIBLE }, (_, i) => (
