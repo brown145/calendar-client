@@ -98,13 +98,18 @@ export function CalendarView() {
         </div>
       )}
       {state.viewMode === "schedule" && (
-        <EventListView
-          startDate={startDate}
-          endDate={endDate}
-          events={displayEvents}
-          calendarColors={calendarColors}
-          onEventClick={handleEventClick}
-        />
+        <div
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          data-id="calendar-event-list-view"
+        >
+          <EventListView
+            startDate={startDate}
+            endDate={endDate}
+            events={displayEvents}
+            calendarColors={calendarColors}
+            onEventClick={handleEventClick}
+          />
+        </div>
       )}
       {selectedEventId && (
         <EventEditorModal

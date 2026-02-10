@@ -20,8 +20,6 @@ export interface DateRange {
   end: DateTime;
 }
 
-const SCHEDULE_WEEKS = 4;
-
 /**
  * Returns the date range for a given view mode and selected date.
  * Single place to define "what range does this view show."
@@ -57,8 +55,8 @@ export function getRangeForViewMode(
       return { start, end };
     }
     case "schedule": {
-      const start = selectedDate.startOf("week");
-      const end = start.plus({ weeks: SCHEDULE_WEEKS }).endOf("week");
+      const start = selectedDate.startOf("day");
+      const end = start.plus({ days: 30 }).endOf("day");
       return { start, end };
     }
     default: {

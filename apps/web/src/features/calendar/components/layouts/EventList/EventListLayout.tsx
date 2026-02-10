@@ -1,10 +1,11 @@
 "use client";
 
-import { DateTime } from "luxon";
-import { groupByDay } from "@/features/calendar/utils/events";
-import { getDaysInRange } from "@/features/calendar/utils/date";
-import { EventListItem } from "./EventListItem";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { CalendarEventLike } from "@/features/calendar/components/events";
+import { getDaysInRange } from "@/features/calendar/utils/date";
+import { groupByDay } from "@/features/calendar/utils/events";
+import { DateTime } from "luxon";
+import { EventListItem } from "./EventListItem";
 
 export interface EventListLayoutProps {
   startDate: DateTime;
@@ -26,22 +27,27 @@ export function EventListLayout({
   const today = DateTime.now().startOf("day");
 
   return (
-    <div className="overflow-auto rounded-lg border border-border bg-background">
-      <div className="divide-y divide-border">
-        {days.map((day) => {
-          const dayEvents = eventsByDay.get(day.toISODate() ?? "") ?? [];
-          return (
-            <EventListItem
-              key={day.toISODate() ?? ""}
-              date={day}
-              events={dayEvents}
-              calendarColors={calendarColors}
-              isToday={day.hasSame(today, "day")}
-              onEventClick={onEventClick}
-            />
-          );
-        })}
-      </div>
+    <div
+      data-id="event-list"
+      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-background"
+    >
+      <ScrollArea data-id="event-list-scroll" className="min-h-0 flex-1">
+        <div className="divide-y divide-border">
+          {days.map((day) => {
+            const dayEvents = eventsByDay.get(day.toISODate() ?? "") ?? [];
+            return (
+              <EventListItem
+                key={day.toISODate() ?? ""}
+                date={day}
+                events={dayEvents}
+                calendarColors={calendarColors}
+                isToday={day.hasSame(today, "day")}
+                onEventClick={onEventClick}
+              />
+            );
+          })}
+        </div>
+      </ScrollArea>
     </div>
   );
 }

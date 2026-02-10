@@ -17,7 +17,7 @@ export function getNextDate(viewMode: ViewMode, date: DateTime): DateTime {
     case "day":
       return date.plus({ days: 1 });
     case "schedule":
-      return date.plus({ weeks: 1 });
+      return date.plus({ days: 1 });
     default:
       return date.plus({ months: 1 });
   }
@@ -39,7 +39,7 @@ export function getPrevDate(viewMode: ViewMode, date: DateTime): DateTime {
     case "day":
       return date.minus({ days: 1 });
     case "schedule":
-      return date.minus({ weeks: 1 });
+      return date.minus({ days: 1 });
     default:
       return date.minus({ months: 1 });
   }
@@ -78,9 +78,12 @@ export function getDateRangeLabel(viewMode: ViewMode, date: DateTime): string {
         year: "numeric",
       });
     case "schedule": {
-      const weekStart = date.startOf("week");
-      const weekEnd = weekStart.plus({ weeks: 3 }).endOf("week");
-      return `${weekStart.toLocaleString({ month: "short", day: "numeric" })} - ${weekEnd.toLocaleString({ month: "short", day: "numeric", year: "numeric" })}`;
+      const start = date.startOf("day");
+      const end = start.plus({ days: 30 });
+      if (start.month === end.month) {
+        return `${start.toLocaleString({ month: "long", day: "numeric" })} - ${end.toLocaleString({ day: "numeric", year: "numeric" })}`;
+      }
+      return `${start.toLocaleString({ month: "short", day: "numeric" })} - ${end.toLocaleString({ month: "short", day: "numeric", year: "numeric" })}`;
     }
     default:
       return date.toLocaleString({ month: "long", year: "numeric" });
