@@ -78,7 +78,7 @@ function VerticalGridLinesLayer({
     <div
       data-id="hour-grid-vertical-lines"
       aria-hidden
-      className="pointer-events-none relative z-0 col-start-2 col-end-[-1] row-start-1 grid min-h-full w-full"
+      className="pointer-events-none relative col-start-2 col-end-[-1] row-start-1 grid min-h-full w-full"
       style={{
         gridTemplateColumns: gridCols,
         minHeight: timedAreaHeight,
@@ -150,7 +150,7 @@ function CurrentTimeIndicatorLayer({
     <div
       data-id="hour-grid-now-line"
       aria-hidden
-      className="pointer-events-none relative z-10 col-start-1 col-end-[-1] row-start-1 grid w-full"
+      className="pointer-events-none relative col-start-1 col-end-[-1] row-start-1 grid w-full"
       style={{
         gridTemplateColumns: fullGridCols,
         minHeight: timedAreaHeight,
@@ -270,7 +270,7 @@ function DayColumn({
     <div
       ref={ref}
       data-id={`hour-grid-day-column-${dayIndex}`}
-      className="relative z-10"
+      className="relative"
       style={{
         minHeight: timedAreaHeight,
         gridColumn,
@@ -418,7 +418,7 @@ export function HourGridLayout({
           <div
             data-id="hour-grid-horizontal-lines"
             aria-hidden
-            className="pointer-events-none relative z-0 col-start-2 col-end-[-1] row-start-1"
+            className="pointer-events-none relative col-start-2 col-end-[-1] row-start-1"
             style={{ minHeight: TIMED_AREA_HEIGHT }}
           >
             {Array.from({ length: HOURS_VISIBLE }, (_, i) => (
@@ -449,12 +449,12 @@ export function HourGridLayout({
           {/* Time column: labels + hour ticks; inner border line so right edge stays visible when background is set */}
           <div
             data-id="hour-grid-time-column"
-            className="box-border relative z-10 col-start-1 row-start-1"
+            className="box-border relative col-start-1 row-start-1"
             style={{ minHeight: TIMED_AREA_HEIGHT }}
           >
             <div
               aria-hidden
-              className="absolute right-0 top-0 z-10 h-full w-px bg-border"
+              className="absolute right-0 top-0 h-full w-px bg-border"
               data-id="hour-grid-time-column-border"
             />
             {/* Hour ticks at right edge of time column, aligned with horizontal grid lines */}

@@ -1,9 +1,9 @@
 "use client";
 
-import { DateTime } from "luxon";
-import { cn } from "@/lib/utils";
-import type { CalendarEventLike, EventStatus } from "./types";
 import type { HourGridSlot } from "@/features/calendar/utils/events";
+import { cn } from "@/lib/utils";
+import { DateTime } from "luxon";
+import type { CalendarEventLike, EventStatus } from "./types";
 
 const RAIL_WIDTH_PX = 4;
 const STRIPE_BAND_WIDTH_PX = 4;
@@ -36,11 +36,17 @@ export interface HourGridEventBlockProps {
   columnHeightPx?: number;
 }
 
-function useResolvedStatus(event: CalendarEventLike, override?: EventStatus): EventStatus {
+function useResolvedStatus(
+  event: CalendarEventLike,
+  override?: EventStatus,
+): EventStatus {
   return override ?? event.status ?? "confirmed";
 }
 
-function useStrikethrough(event: CalendarEventLike, status: EventStatus): boolean {
+function useStrikethrough(
+  event: CalendarEventLike,
+  status: EventStatus,
+): boolean {
   if (status === "past") return true;
   const c = event.completion;
   if (c && "completed" in c && c.completed) return true;
@@ -115,13 +121,15 @@ export function HourGridEventBlock({
         width: `${slot.width * 100}%`,
       };
 
-  const isDashed = status === "past" || status === "scheduled" || status === "unconfirmed";
+  const isDashed =
+    status === "past" || status === "scheduled" || status === "unconfirmed";
   const railTransparent = isDashed;
   const railStriped = status === "tentative";
   const isEmphasized = status === "emphasized";
 
   const bgColor = isEmphasized ? color : undefined;
-  const bgTint = !isEmphasized && color ? hexToRgba(color, 0.14) : undefined;
+  const bgTint =
+    !isEmphasized && color ? resolveCalendarBgTint(color) : undefined;
 
   return (
     <button
@@ -131,10 +139,12 @@ export function HourGridEventBlock({
       onClick={onClick}
       className={cn(
         "absolute left-0 top-0 min-w-0 overflow-hidden rounded-md text-left text-xs transition-opacity hover:opacity-90",
-        className
+        className,
       )}
       style={baseStyle}
-      title={detail ? `${title} - ${subtitle} - ${detail}` : `${title} - ${subtitle}`}
+      title={
+        detail ? `${title} - ${subtitle} - ${detail}` : `${title} - ${subtitle}`
+      }
     >
       {/* Base layer: white (or theme background) so overlaps show a clear border and fade/deemphasis can show through */}
       <div
@@ -145,10 +155,11 @@ export function HourGridEventBlock({
       <div
         className={cn(
           "absolute flex min-w-0 overflow-hidden rounded-md",
-          verticalSpacing === "full" ? "py-1" : "py-0",
-          isDashed ? "border border-dashed border-border" : "border border-black/10 dark:border-white/10",
+          isDashed
+            ? "border border-dashed border-border"
+            : "border border-black/10 dark:border-white/10",
           deemphasis && "grayscale opacity-80",
-          fade && "opacity-40"
+          fade && "opacity-40",
         )}
         style={{
           inset: BASE_BORDER_INSET_PX,
@@ -157,102 +168,122 @@ export function HourGridEventBlock({
           color: isEmphasized ? "white" : "var(--foreground)",
         }}
       >
-      {/* Rail (left edge accent) */}
-      <div
-        className={cn(
-          "flex-shrink-0 rounded-l-md",
-          railTransparent && "bg-transparent",
-          railStriped && "opacity-90"
-        )}
-        style={{
-          width: RAIL_WIDTH_PX,
-          minWidth: RAIL_WIDTH_PX,
-          backgroundColor: railTransparent ? "transparent" : color,
-          backgroundImage: railStriped
-            ? `repeating-linear-gradient(-45deg, ${color}, ${color} 2px, transparent 2px, transparent 4px)`
-            : undefined,
-        }}
-      />
-
-      {/* Stripes (multi-calendar overlap bands) */}
-      {stripeColors.length > 0 && (
-        <div className="flex flex-shrink-0 gap-px rounded-none">
-          {stripeColors.map((c, i) => (
-            <div
-              key={i}
-              className="rounded-none"
-              style={{
-                width: STRIPE_BAND_WIDTH_PX,
-                minWidth: STRIPE_BAND_WIDTH_PX,
-                backgroundColor: c,
-              }}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Content */}
-      <div className="flex min-w-0 flex-1 items-start gap-1.5 overflow-hidden pl-1.5 pr-1">
-        {/* Completion/response icon slot */}
-        {event.completion != null && (
-          <span className="mt-0.5 flex-shrink-0 text-[10px] leading-none">
-            {"completed" in event.completion && event.completion.completed
-              ? "✓"
-              : "accepted" in event.completion && event.completion.accepted
-                ? "✓"
-                : "○"}
-          </span>
-        )}
-        <div className={cn("min-w-0 flex-1", displayVariant === "singleLine" && "flex items-center gap-1 truncate")}>
-          {displayVariant === "singleLine" ? (
-            <>
-              <span
-                className={cn(
-                  "font-medium truncate",
-                  strikethrough && "line-through opacity-80"
-                )}
-              >
-                {title}
-              </span>
-              {subtitle && (
-                <span className="truncate opacity-90">{subtitle}</span>
-              )}
-              {detail && <span className="truncate opacity-75">{detail}</span>}
-            </>
-          ) : (
-            <>
-              <div
-                className={cn(
-                  "font-medium leading-tight",
-                  strikethrough && "line-through opacity-80"
-                )}
-                style={{ fontSize: "12px" }}
-              >
-                {title}
-              </div>
-              {subtitle && (
-                <div
-                  className="leading-tight opacity-90"
-                  style={{ fontSize: "11px" }}
-                >
-                  {subtitle}
-                </div>
-              )}
-              {detail && (
-                <div
-                  className="leading-tight opacity-75"
-                  style={{ fontSize: "11px" }}
-                >
-                  {detail}
-                </div>
-              )}
-            </>
+        {/* Rail (left edge accent) */}
+        <div
+          className={cn(
+            "flex-shrink-0 rounded-l-md",
+            railTransparent && "bg-transparent",
+            railStriped && "opacity-90",
           )}
+          style={{
+            width: RAIL_WIDTH_PX,
+            minWidth: RAIL_WIDTH_PX,
+            backgroundColor: railTransparent ? "transparent" : color,
+            backgroundImage: railStriped
+              ? `repeating-linear-gradient(-45deg, ${color}, ${color} 2px, transparent 2px, transparent 4px)`
+              : undefined,
+          }}
+        />
+
+        {/* Stripes (multi-calendar overlap bands) */}
+        {stripeColors.length > 0 && (
+          <div className="flex flex-shrink-0 gap-px rounded-none">
+            {stripeColors.map((c, i) => (
+              <div
+                key={i}
+                className="rounded-none"
+                style={{
+                  width: STRIPE_BAND_WIDTH_PX,
+                  minWidth: STRIPE_BAND_WIDTH_PX,
+                  backgroundColor: c,
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Content */}
+        <div className="flex min-w-0 flex-1 items-start gap-1.5 overflow-hidden pl-1.5 pr-1">
+          {/* Completion/response icon slot */}
+          {event.completion != null && (
+            <span
+              className={cn(
+                "mt-0.5 flex-shrink-0 text-[10px] leading-none",
+                verticalSpacing === "full" ? "py-1" : "py-0",
+              )}
+            >
+              {"completed" in event.completion && event.completion.completed
+                ? "✓"
+                : "accepted" in event.completion && event.completion.accepted
+                  ? "✓"
+                  : "○"}
+            </span>
+          )}
+          <div
+            className={cn(
+              "min-w-0 flex-1",
+              displayVariant === "singleLine" &&
+                "flex items-center gap-1 truncate",
+            )}
+          >
+            {displayVariant === "singleLine" ? (
+              <>
+                <span
+                  className={cn(
+                    "font-medium truncate",
+                    strikethrough && "line-through opacity-80",
+                  )}
+                >
+                  {title}
+                </span>
+                {subtitle && (
+                  <span className="truncate opacity-90">{subtitle}</span>
+                )}
+                {detail && (
+                  <span className="truncate opacity-75">{detail}</span>
+                )}
+              </>
+            ) : (
+              <>
+                <div
+                  className={cn(
+                    "font-medium leading-tight",
+                    strikethrough && "line-through opacity-80",
+                  )}
+                  style={{ fontSize: "12px" }}
+                >
+                  {title}
+                </div>
+                {subtitle && (
+                  <div
+                    className="leading-tight opacity-90"
+                    style={{ fontSize: "11px" }}
+                  >
+                    {subtitle}
+                  </div>
+                )}
+                {detail && (
+                  <div
+                    className="leading-tight opacity-75"
+                    style={{ fontSize: "11px" }}
+                  >
+                    {detail}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
-      </div>
       </div>
     </button>
   );
+}
+
+/** For var(--calendar-N) use the theme's -bg variable; otherwise tint the hex with alpha. */
+function resolveCalendarBgTint(color: string): string {
+  const calendarVar = color.match(/^var\((--calendar-\d+)\)$/);
+  if (calendarVar) return `var(${calendarVar[1]}-bg)`;
+  return hexToRgba(color, 0.14);
 }
 
 function hexToRgba(hex: string, alpha: number): string {

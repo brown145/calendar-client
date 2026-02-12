@@ -120,22 +120,23 @@ function CalendarPage() {
           data-calendar-loading={isCalendarsLoading ? "true" : "false"}
         >
           <SidebarHeader className="group-data-[collapsible=icon]:items-center">
-            <div className="flex h-9 items-center px-2 py-0.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-              <div className="text-2xl font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
-                Calendar
+            <div className="flex h-8 items-center px-1.5 py-0.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+              <div className="text-2xl font-light tracking-tight group-data-[collapsible=icon]:hidden">
+                <span className="font-normal">CW</span>
+                <span className="font-light text-gray-500">Calendar</span>
               </div>
-              <SidebarTrigger className="ml-auto h-9 w-9 shrink-0 rounded-md bg-sidebar-accent text-sidebar-foreground shadow-sm hover:bg-sidebar-accent/80 hover:text-sidebar-foreground group-data-[collapsible=icon]:ml-0 group-data-[collapsible=icon]:mx-auto" />
+              <SidebarTrigger className="ml-auto h-8 w-8 shrink-0 rounded-md bg-transparent text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground group-data-[collapsible=icon]:ml-0 group-data-[collapsible=icon]:mx-auto" />
             </div>
             <Button
               onClick={() => setShowNewEventModal(true)}
-              className="mx-2 h-10 gap-2 font-bold group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:p-0"
+              className="mx-1.5 h-8 font-medium group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:p-0"
             >
-              <Plus className="h-4 w-4 shrink-0" />
               <span className="group-data-[collapsible=icon]:hidden">
                 New Event
               </span>
+              <Plus className="h-4 w-4 shrink-0 group-data-[collapsible=icon]:block hidden" />
             </Button>
-            <div className="rounded-xl px-1 py-2 group-data-[collapsible=icon]:hidden">
+            <div className="rounded-lg px-1 py-1.5 group-data-[collapsible=icon]:hidden">
               <MiniCalendar
                 mode="single"
                 weekStartsOn={WEEK_STARTS_ON}
@@ -162,11 +163,11 @@ function CalendarPage() {
           <SidebarContent>
             {isCalendarsLoading ? (
               <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-                <SidebarGroupLabel className="text-sm font-semibold text-sidebar-foreground">
+                <SidebarGroupLabel className="text-xs font-medium text-muted-foreground">
                   Calendars
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
-                  <div className="space-y-1 p-1">
+                  <div className="space-y-0.5 p-0.5">
                     {Array.from({ length: 5 }).map((_, index) => (
                       <div
                         key={index}
@@ -181,7 +182,7 @@ function CalendarPage() {
               </SidebarGroup>
             ) : (
               <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-                <SidebarGroupLabel className="text-sm font-semibold text-sidebar-foreground">
+                <SidebarGroupLabel className="text-xs font-medium text-muted-foreground">
                   Calendars
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
@@ -268,20 +269,20 @@ function CalendarPage() {
             </div>
           </SidebarFooter>
         </Sidebar>
-        <SidebarInset className="min-h-0 overflow-hidden border-l border-border md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:mr-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:mb-2 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:rounded-bl-xl md:peer-data-[variant=inset]:shadow-none">
-          <header className="px-3 py-3">
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-              <div className="flex items-center gap-2">
+        <SidebarInset className="min-h-0 overflow-hidden md:peer-data-[variant=inset]:m-0 md:peer-data-[variant=inset]:rounded-tl-xl md:peer-data-[variant=inset]:rounded-bl-xl md:peer-data-[variant=inset]:shadow-none">
+          <header className="px-2.5 py-2">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <Button
                   onClick={() => setSelectedDate(DateTime.now())}
                   variant="outline"
-                  className="h-9 px-4"
+                  className="h-8"
                 >
                   Today
                 </Button>
                 <Button
                   onClick={() => navigateDate("prev")}
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
                   aria-label="Previous"
                 >
@@ -289,7 +290,7 @@ function CalendarPage() {
                 </Button>
                 <Button
                   onClick={() => navigateDate("next")}
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
                   aria-label="Next"
                 >
@@ -304,7 +305,7 @@ function CalendarPage() {
                   value={state.viewMode}
                   onValueChange={(value) => setViewMode(value as ViewMode)}
                 >
-                  <SelectTrigger className="h-9 w-[140px] bg-background">
+                  <SelectTrigger className="h-8 w-[130px] bg-background">
                     <SelectValue placeholder="View" />
                   </SelectTrigger>
                   <SelectContent>
@@ -319,7 +320,7 @@ function CalendarPage() {
               </div>
             </div>
           </header>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-2.5 pb-0">
             <CalendarView />
           </div>
         </SidebarInset>
