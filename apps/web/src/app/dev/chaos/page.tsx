@@ -65,6 +65,9 @@ const CHAOS_TITLES = [
   "Simulated",
 ];
 
+const EVENT_CLASSES = ["PUBLIC", "PRIVATE", "CONFIDENTIAL"] as const;
+const TRANSP_VALUES = ["OPAQUE", "TRANSPARENT"] as const;
+
 function randomInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
@@ -152,12 +155,19 @@ export default function ChaosPage() {
           const end = start.plus({ minutes: durationMinutes });
           const title = `${randomChoice(CHAOS_TITLES)} ${randomInt(1000, 9999)}`;
 
+          const allDay = Math.random() > 0.7;
+          const eventClass = randomChoice([...EVENT_CLASSES]);
+          const transp = randomChoice([...TRANSP_VALUES]);
+
           if (instance.createViaApi) {
             const result = executeCreateEvent({
               calendarUrl,
               title,
               start,
               end,
+              allDay,
+              class: eventClass,
+              transp,
             });
             if (!result.success || !result.vevent) return;
             const vevent = result.vevent;
@@ -219,6 +229,9 @@ export default function ChaosPage() {
               title,
               start,
               end,
+              allDay,
+              class: eventClass,
+              transp,
             });
             if (result.success && result.vevent) {
               await repository.createEvent(result.vevent, calendarUrl);
@@ -255,10 +268,14 @@ export default function ChaosPage() {
             const veventFromDb = parseICalString(record.icalData);
             const changeTitle = Math.random() > 0.5;
             const changeTime = !changeTitle || Math.random() > 0.5;
+            const changeMeta = Math.random() > 0.5;
             const updates: {
               title?: string;
               start?: DateTime;
               end?: DateTime;
+              allDay?: boolean;
+              class?: (typeof EVENT_CLASSES)[number];
+              transp?: (typeof TRANSP_VALUES)[number];
             } = {};
             if (changeTitle) {
               updates.title = `${randomChoice(CHAOS_TITLES)} ${randomInt(100, 999)}`;
@@ -273,7 +290,18 @@ export default function ChaosPage() {
               updates.start = rangeStart.plus({ minutes: startMinutes });
               updates.end = updates.start.plus({ minutes: duration });
             }
-            if (!updates.title && !updates.start) {
+            if (changeMeta) {
+              updates.allDay = Math.random() > 0.7;
+              updates.class = randomChoice([...EVENT_CLASSES]);
+              updates.transp = randomChoice([...TRANSP_VALUES]);
+            }
+            const hasAnyUpdate =
+              updates.title !== undefined ||
+              updates.start !== undefined ||
+              updates.allDay !== undefined ||
+              updates.class !== undefined ||
+              updates.transp !== undefined;
+            if (!hasAnyUpdate) {
               updates.title = `${randomChoice(CHAOS_TITLES)} ${randomInt(100, 999)}`;
             }
             const result = executeUpdateEvent({
@@ -282,6 +310,9 @@ export default function ChaosPage() {
                 ...(updates.title && { title: updates.title }),
                 ...(updates.start && { start: updates.start }),
                 ...(updates.end && { end: updates.end }),
+                ...(updates.allDay !== undefined && { allDay: updates.allDay }),
+                ...(updates.class && { class: updates.class }),
+                ...(updates.transp && { transp: updates.transp }),
               },
             });
             if (result.success && result.vevent) {

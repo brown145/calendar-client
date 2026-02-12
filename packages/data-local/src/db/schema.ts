@@ -1,5 +1,5 @@
-import Dexie, { type Table } from "dexie";
 import type { CalDAVCalendar } from "@offline-calendar/domain";
+import Dexie, { type Table } from "dexie";
 
 export interface ICalEventRecord {
   uid: string; // iCal UID

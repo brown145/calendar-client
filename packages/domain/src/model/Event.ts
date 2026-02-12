@@ -11,6 +11,9 @@ export const EventSchema = z.object({
   end: z.string().datetime(),
   allDay: z.boolean().default(false),
   location: z.string().optional(),
+  class: z.enum(["PUBLIC", "PRIVATE", "CONFIDENTIAL"]).optional(),
+  transp: z.enum(["OPAQUE", "TRANSPARENT"]).optional(),
+  partstat: z.enum(["NEEDS-ACTION", "ACCEPTED", "DECLINED", "TENTATIVE"]).optional(),
   syncStatus: z.enum(["pending", "syncing", "synced", "error"]).default("pending"),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -31,6 +34,9 @@ export function createEvent(
     description?: string;
     allDay?: boolean;
     location?: string;
+    class?: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL";
+    transp?: "OPAQUE" | "TRANSPARENT";
+    partstat?: "NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE";
   }
 ): Event {
   const now = new Date().toISOString();
@@ -56,6 +62,9 @@ export function createEvent(
     end: endISO,
     allDay: options?.allDay ?? false,
     location: options?.location,
+    class: options?.class,
+    transp: options?.transp,
+    partstat: options?.partstat,
     syncStatus: "pending",
     createdAt: now,
     updatedAt: now,
@@ -67,7 +76,9 @@ export function createEvent(
  */
 export function updateEvent(
   event: Event,
-  updates: Partial<Pick<Event, "title" | "description" | "start" | "end" | "allDay" | "location">>
+  updates: Partial<
+    Pick<Event, "title" | "description" | "start" | "end" | "allDay" | "location" | "class" | "transp" | "partstat">
+  >
 ): Event {
   return {
     ...event,

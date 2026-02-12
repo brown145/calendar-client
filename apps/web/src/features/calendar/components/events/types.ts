@@ -18,6 +18,9 @@ export type CompletionStatus =
   | { accepted: boolean }
   | null;
 
+/** RSVP / PARTSTAT for block styling (Accepted, Tentative, Declined, Needs-Action) */
+export type PartStat = "NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE";
+
 /**
  * Minimal event shape for calendar event rendering components.
  * Compatible with EventLike (@offline-calendar/ui) and UIEvent (icalAdapter).
@@ -37,4 +40,10 @@ export interface CalendarEventLike {
   status?: EventStatus;
   /** When set, show completion/response icon and optional strikethrough. */
   completion?: CompletionStatus;
+  /** RSVP status for styling (solid / striped / declined / needs-action). */
+  partstat?: PartStat;
+  /** Visibility (CLASS); optional for styling. */
+  class?: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL";
+  /** Busy/free (TRANSP); optional for styling. */
+  transp?: "OPAQUE" | "TRANSPARENT";
 }

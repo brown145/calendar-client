@@ -13,6 +13,35 @@ const ICAL = require("ical.js") as {
 // ICAL.Component is the actual class, but we export it as Component for convenience
 export type Component = InstanceType<typeof ICAL.Component>;
 
+/** Attendee with mailto, optional CN (common name) and PARTSTAT (RSVP status) */
+export interface ICalAttendee {
+  mailto: string;
+  cn?: string;
+  partstat?: "NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE";
+}
+
+/** Organizer with mailto and optional CN */
+export interface ICalOrganizer {
+  mailto: string;
+  cn?: string;
+}
+
+/** Conference (RFC 7986) with URI and optional feature/label */
+export interface ICalConference {
+  uri: string;
+  feature?: string;
+  label?: string;
+}
+
+/** PARTSTAT value for display (derived from first attendee or "my" attendee) */
+export type PartStat = "NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE";
+
+/** CLASS (visibility) */
+export type EventClass = "PUBLIC" | "PRIVATE" | "CONFIDENTIAL";
+
+/** TRANSP (busy/free) */
+export type EventTransp = "OPAQUE" | "TRANSPARENT";
+
 /**
  * Helper functions to work with iCal VEVENT components
  */
@@ -100,17 +129,19 @@ export function setEventStart(vevent: Component, datetime: DateTime, allDay: boo
   }
 
   if (allDay) {
-    // All-day events use DATE value (no time)
-    // Normalize to start of day in local timezone to ensure valid ISO date
+    // All-day events use DATE value (no time). ical.js parses string values as date-time,
+    // so we use ICAL.Time.fromJSDate (start of day) then set VALUE=DATE for serialization.
     const normalized = datetime.startOf("day");
-    const dateStr = normalized.toISODate();
-    if (!dateStr || typeof dateStr !== "string") {
-      throw new Error(`Invalid date for all-day event: ${datetime.toString()}, got: ${dateStr}`);
+    const jsDate = normalized.toJSDate();
+    if (!(jsDate instanceof Date) || isNaN(jsDate.getTime())) {
+      throw new Error(`Invalid date for all-day event: ${datetime.toString()}`);
     }
-    vevent.updatePropertyWithValue("dtstart", dateStr);
-    const dtstart = vevent.getFirstProperty("dtstart");
-    if (dtstart) {
-      dtstart.setParameter("value", "DATE");
+    const icalTime = ICAL.Time.fromJSDate(jsDate);
+    vevent.removeAllProperties("dtstart");
+    vevent.addPropertyWithValue("dtstart", icalTime);
+    const dtstartProp = vevent.getFirstProperty("dtstart");
+    if (dtstartProp) {
+      dtstartProp.setParameter("value", "DATE");
     }
   } else {
     // Timed events use DATE-TIME value
@@ -165,17 +196,24 @@ export function setEventEnd(vevent: Component, datetime: DateTime, allDay: boole
   }
 
   if (allDay) {
-    // All-day events use DATE value (no time)
-    // Normalize to start of day in local timezone to ensure valid ISO date
-    const normalized = datetime.startOf("day");
-    const dateStr = normalized.toISODate();
-    if (!dateStr || typeof dateStr !== "string") {
-      throw new Error(`Invalid date for all-day event: ${datetime.toString()}, got: ${dateStr}`);
+    // All-day events use DATE value; iCal DTEND is exclusive (day after last day).
+    // If end is same as or before start, treat as single-day and store start + 1 day.
+    const start = getEventStart(vevent);
+    const startDay = start.startOf("day");
+    let endToStore = datetime.startOf("day");
+    if (endToStore <= startDay) {
+      endToStore = startDay.plus({ days: 1 });
     }
-    vevent.updatePropertyWithValue("dtend", dateStr);
-    const dtend = vevent.getFirstProperty("dtend");
-    if (dtend) {
-      dtend.setParameter("value", "DATE");
+    const jsDate = endToStore.toJSDate();
+    if (!(jsDate instanceof Date) || isNaN(jsDate.getTime())) {
+      throw new Error(`Invalid date for all-day event: ${datetime.toString()}`);
+    }
+    const icalTime = ICAL.Time.fromJSDate(jsDate);
+    vevent.removeAllProperties("dtend");
+    vevent.addPropertyWithValue("dtend", icalTime);
+    const dtendProp = vevent.getFirstProperty("dtend");
+    if (dtendProp) {
+      dtendProp.setParameter("value", "DATE");
     }
   } else {
     // Timed events use DATE-TIME value
@@ -209,6 +247,201 @@ export function setEventLocation(vevent: Component, location: string | undefined
     vevent.updatePropertyWithValue("location", location);
   } else {
     vevent.removeAllProperties("location");
+  }
+}
+
+/**
+ * Get all ATTENDEEs with CN and PARTSTAT parameters
+ */
+export function getEventAttendees(vevent: Component): ICalAttendee[] {
+  const props = vevent.getAllProperties("attendee") as { getFirstValue(): string; getParameter?(n: string): string }[];
+  if (!props || props.length === 0) return [];
+  return props.map((p) => {
+    const value = p.getFirstValue();
+    const mailto = typeof value === "string" ? value : String(value ?? "");
+    const cn = p.getParameter?.("cn");
+    const partstat = p.getParameter?.("partstat") as ICalAttendee["partstat"] | undefined;
+    return { mailto, cn: cn ?? undefined, partstat };
+  });
+}
+
+/**
+ * Replace all ATTENDEE properties
+ */
+export function setEventAttendees(
+  vevent: Component,
+  attendees: ICalAttendee[],
+): void {
+  vevent.removeAllProperties("attendee");
+  attendees.forEach((a) => {
+    const value = a.mailto.startsWith("mailto:") ? a.mailto : `mailto:${a.mailto}`;
+    vevent.addPropertyWithValue("attendee", value);
+    const props = vevent.getAllProperties("attendee") as { setParameter(n: string, v: string): void }[];
+    const prop = props[props.length - 1];
+    if (prop) {
+      if (a.cn) prop.setParameter("cn", a.cn);
+      if (a.partstat) prop.setParameter("partstat", a.partstat);
+    }
+  });
+}
+
+/**
+ * Get ORGANIZER (first organizer)
+ */
+export function getEventOrganizer(vevent: Component): ICalOrganizer | undefined {
+  const value = vevent.getFirstPropertyValue("organizer");
+  if (value == null || value === "") return undefined;
+  const mailto = typeof value === "string" ? value : String(value);
+  const prop = vevent.getFirstProperty("organizer") as { getParameter?(n: string): string } | null;
+  const cn = prop?.getParameter?.("cn");
+  return { mailto, cn: cn ?? undefined };
+}
+
+/**
+ * Set or remove ORGANIZER
+ */
+export function setEventOrganizer(vevent: Component, organizer: ICalOrganizer | undefined): void {
+  vevent.removeAllProperties("organizer");
+  if (organizer) {
+    const value = organizer.mailto.startsWith("mailto:") ? organizer.mailto : `mailto:${organizer.mailto}`;
+    vevent.addPropertyWithValue("organizer", value);
+    const prop = vevent.getFirstProperty("organizer") as { setParameter(n: string, v: string): void } | null;
+    if (prop && organizer.cn) prop.setParameter("cn", organizer.cn);
+  }
+}
+
+/**
+ * Derive "my" PARTSTAT from first attendee (or undefined if no attendees)
+ */
+export function getEventPartstat(vevent: Component): PartStat | undefined {
+  const attendees = getEventAttendees(vevent);
+  const first = attendees[0];
+  if (!first) return undefined;
+  return (first.partstat as PartStat) ?? undefined;
+}
+
+/**
+ * Get first CONFERENCE (RFC 7986)
+ */
+export function getEventConference(vevent: Component): ICalConference | undefined {
+  const prop = vevent.getFirstProperty("conference") as { getFirstValue(): string; getParameter?(n: string): string } | null;
+  if (!prop) return undefined;
+  const value = prop.getFirstValue();
+  const uri = typeof value === "string" ? value : String(value ?? "");
+  if (!uri) return undefined;
+  const feature = prop.getParameter?.("feature");
+  const label = prop.getParameter?.("label");
+  return { uri, feature: feature ?? undefined, label: label ?? undefined };
+}
+
+/**
+ * Set or remove CONFERENCE (single; RFC 7986)
+ */
+export function setEventConference(vevent: Component, conf: ICalConference | undefined): void {
+  vevent.removeAllProperties("conference");
+  if (conf) {
+    vevent.addPropertyWithValue("conference", conf.uri);
+    const prop = vevent.getFirstProperty("conference") as { setParameter(n: string, v: string): void } | null;
+    if (prop) {
+      if (conf.feature) prop.setParameter("feature", conf.feature);
+      if (conf.label) prop.setParameter("label", conf.label);
+    }
+  }
+}
+
+/**
+ * Get CATEGORIES as array (comma-separated or multiple values)
+ */
+export function getEventCategories(vevent: Component): string[] {
+  const value = vevent.getFirstPropertyValue("categories");
+  if (value == null || value === "") return [];
+  if (Array.isArray(value)) return value.map(String);
+  const s = String(value);
+  return s.split(",").map((x) => x.trim()).filter(Boolean);
+}
+
+/**
+ * Set CATEGORIES
+ */
+export function setEventCategories(vevent: Component, categories: string[]): void {
+  vevent.removeAllProperties("categories");
+  if (categories.length > 0) {
+    vevent.addPropertyWithValue("categories", categories.join(","));
+  }
+}
+
+/**
+ * Get RRULE string if present
+ */
+export function getEventRrule(vevent: Component): string | undefined {
+  const value = vevent.getFirstPropertyValue("rrule");
+  if (value == null || value === "") return undefined;
+  return String(value);
+}
+
+/**
+ * Set or remove RRULE
+ */
+export function setEventRrule(vevent: Component, rrule: string | undefined): void {
+  vevent.removeAllProperties("rrule");
+  if (rrule) vevent.addPropertyWithValue("rrule", rrule);
+}
+
+/**
+ * Get CLASS (PUBLIC, PRIVATE, CONFIDENTIAL)
+ */
+export function getEventClass(vevent: Component): EventClass | undefined {
+  const value = vevent.getFirstPropertyValue("class");
+  if (value == null || value === "") return undefined;
+  const s = String(value).toUpperCase();
+  if (s === "PUBLIC" || s === "PRIVATE" || s === "CONFIDENTIAL") return s;
+  return undefined;
+}
+
+/**
+ * Set CLASS
+ */
+export function setEventClass(vevent: Component, value: EventClass | undefined): void {
+  vevent.removeAllProperties("class");
+  if (value) vevent.addPropertyWithValue("class", value);
+}
+
+/**
+ * Get TRANSP (OPAQUE = busy, TRANSPARENT = free)
+ */
+export function getEventTransp(vevent: Component): EventTransp {
+  const value = vevent.getFirstPropertyValue("transp");
+  if (value == null || value === "") return "OPAQUE";
+  const s = String(value).toUpperCase();
+  return s === "TRANSPARENT" ? "TRANSPARENT" : "OPAQUE";
+}
+
+/**
+ * Set TRANSP
+ */
+export function setEventTransp(vevent: Component, value: EventTransp): void {
+  vevent.removeAllProperties("transp");
+  vevent.addPropertyWithValue("transp", value);
+}
+
+/**
+ * Get RESOURCES as array
+ */
+export function getEventResources(vevent: Component): string[] {
+  const value = vevent.getFirstPropertyValue("resources");
+  if (value == null || value === "") return [];
+  if (Array.isArray(value)) return value.map(String);
+  const s = String(value);
+  return s.split(",").map((x) => x.trim()).filter(Boolean);
+}
+
+/**
+ * Set RESOURCES
+ */
+export function setEventResources(vevent: Component, resources: string[]): void {
+  vevent.removeAllProperties("resources");
+  if (resources.length > 0) {
+    vevent.addPropertyWithValue("resources", resources.join(","));
   }
 }
 
@@ -253,21 +486,54 @@ export function createVEVENT(
     description?: string;
     location?: string;
     allDay?: boolean;
-  }
+    attendees?: ICalAttendee[];
+    organizer?: ICalOrganizer;
+    conference?: ICalConference;
+    categories?: string[];
+    rrule?: string;
+    class?: EventClass;
+    transp?: EventTransp;
+    resources?: string[];
+  },
 ): Component {
   const vevent = new ICAL.Component("vevent");
-  
+
   setEventUid(vevent, uid);
   setEventSummary(vevent, summary);
   setEventStart(vevent, dtstart, options?.allDay ?? false);
   setEventEnd(vevent, dtend, options?.allDay ?? false);
-  
+
   if (options?.description) {
     setEventDescription(vevent, options.description);
   }
-  
+
   if (options?.location) {
     setEventLocation(vevent, options.location);
+  }
+
+  if (options?.attendees?.length) {
+    setEventAttendees(vevent, options.attendees);
+  }
+  if (options?.organizer) {
+    setEventOrganizer(vevent, options.organizer);
+  }
+  if (options?.conference) {
+    setEventConference(vevent, options.conference);
+  }
+  if (options?.categories?.length) {
+    setEventCategories(vevent, options.categories);
+  }
+  if (options?.rrule) {
+    setEventRrule(vevent, options.rrule);
+  }
+  if (options?.class) {
+    setEventClass(vevent, options.class);
+  }
+  if (options?.transp) {
+    setEventTransp(vevent, options.transp);
+  }
+  if (options?.resources?.length) {
+    setEventResources(vevent, options.resources);
   }
 
   // Add DTSTAMP (required by RFC 5545)

@@ -17,6 +17,18 @@ export interface DayGridEventChipProps {
   timeLabel?: string;
 }
 
+/** Pastel background and dark text derived from accent color for pill chips. */
+function chipStyles(color: string, backgroundVariant: "filled" | "transparent") {
+  const accent = color || "var(--primary)";
+  const pastel = `color-mix(in srgb, ${accent} 18%, white)`;
+  const textDark = `color-mix(in srgb, ${accent} 75%, black)`;
+  return {
+    accent,
+    pastel: backgroundVariant === "filled" ? pastel : "transparent",
+    textColor: textDark,
+  };
+}
+
 export function DayGridEventChip({
   event,
   onClick,
@@ -31,38 +43,63 @@ export function DayGridEventChip({
     timeLabel ??
     (event.allDay ? "All day" : start.toLocaleString(DateTime.TIME_SIMPLE));
 
+  const isDeclined = event.partstat === "DECLINED";
+  const isNeedsAction = event.partstat === "NEEDS-ACTION";
+  const isTentative = event.partstat === "TENTATIVE";
+
+  const { accent, pastel, textColor } = chipStyles(color, backgroundVariant);
+  const showBar = circleVariant === "filled";
+
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 truncate rounded text-left text-xs transition-opacity hover:opacity-90",
-        backgroundVariant === "filled" && "px-2 py-1",
-        className
+        "flex w-full min-h-[1.5rem] items-center truncate overflow-hidden rounded-md text-left text-xs font-medium transition-opacity hover:opacity-90",
+        backgroundVariant === "filled" && "pl-0 pr-2 py-0.5",
+        backgroundVariant === "transparent" && "pl-0 pr-1.5 py-0.5",
+        isDeclined && "opacity-70 line-through",
+        isNeedsAction && "text-destructive",
+        isTentative && "border border-dashed border-border",
+        className,
       )}
-      style={
-        backgroundVariant === "filled"
-          ? { backgroundColor: "var(--muted)" }
-          : undefined
-      }
+      style={{
+        backgroundColor: isTentative
+          ? "transparent"
+          : pastel,
+        ...(isTentative && {
+          backgroundImage: `repeating-linear-gradient(-45deg, ${accent}, ${accent} 1px, transparent 1px, transparent 3px)`,
+          backgroundSize: "4px 4px",
+        }),
+      }}
       title={`${event.title} - ${displayTime}`}
     >
+      {showBar && (
+        <span
+          className="w-1 min-w-[4px] shrink-0 self-stretch"
+          style={{ backgroundColor: accent }}
+          aria-hidden
+        />
+      )}
       <span
         className={cn(
-          "h-2 w-2 shrink-0 rounded-full",
-          circleVariant === "unfilled" && "border-2 bg-transparent"
+          "min-w-0 flex-1 truncate",
+          backgroundVariant === "filled" && "pl-1.5",
+          backgroundVariant === "transparent" && showBar && "pl-1.5",
         )}
         style={{
-          backgroundColor: circleVariant === "filled" ? color : "transparent",
-          borderColor: circleVariant === "unfilled" ? color : undefined,
+          color:
+            isTentative
+              ? undefined
+              : backgroundVariant === "filled"
+                ? textColor
+                : undefined,
         }}
-        aria-hidden
-      />
-      <span className="min-w-0 flex-1 truncate">
+      >
         {!event.allDay && (
-          <span className="text-muted-foreground">{displayTime} </span>
+          <span className="opacity-80">{displayTime} </span>
         )}
-        <span className="font-medium">{event.title}</span>
+        <span>{event.title}</span>
       </span>
     </button>
   );

@@ -20,18 +20,42 @@ export function setupEventRoutes(app: Express, store: Store): void {
 
   // POST /events - Create an event (for debugging)
   app.post("/events", (req, res) => {
-    const event = req.body as typeof req.body & {
+    const body = req.body as Record<string, unknown> & {
       id: string;
       calendarId: string;
       title: string;
       start: string;
       end: string;
+      allDay?: boolean;
+      description?: string;
+      location?: string;
+      class?: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL";
+      transp?: "OPAQUE" | "TRANSPARENT";
+      partstat?: "NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE";
     };
 
-    if (!event.id || !event.calendarId || !event.title || !event.start || !event.end) {
+    if (!body.id || !body.calendarId || !body.title || !body.start || !body.end) {
       res.status(400).json({ error: "Invalid event data" });
       return;
     }
+
+    const now = new Date().toISOString();
+    const event = {
+      id: body.id,
+      calendarId: body.calendarId,
+      title: body.title,
+      start: body.start,
+      end: body.end,
+      allDay: body.allDay ?? false,
+      description: body.description,
+      location: body.location,
+      class: body.class,
+      transp: body.transp,
+      partstat: body.partstat,
+      syncStatus: "pending" as const,
+      createdAt: typeof body.createdAt === "string" ? body.createdAt : now,
+      updatedAt: typeof body.updatedAt === "string" ? body.updatedAt : now,
+    };
 
     store.createEvent(event);
     res.status(201).json({ event });

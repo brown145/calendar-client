@@ -10,6 +10,7 @@ declare module "ical.js" {
     
     getFirstPropertyValue(name: string): any;
     getFirstProperty(name: string): Property | null;
+    getAllProperties(name: string): Property[];
     updatePropertyWithValue(name: string, value: any): void;
     removeAllProperties(name: string): void;
     addPropertyWithValue(name: string, value: any): void;
@@ -23,6 +24,7 @@ declare module "ical.js" {
     name: string;
     
     getFirstValue(): any;
+    getParameter(name: string): string | undefined;
     setParameter(name: string, value: string): void;
   }
 

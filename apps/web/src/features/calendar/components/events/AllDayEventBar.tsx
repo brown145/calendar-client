@@ -1,8 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import type { CalendarEventLike } from "./types";
 import { DayGridEventChip } from "./DayGridEventChip";
+import type { CalendarEventLike } from "./types";
 
 export interface AllDayEventBarProps {
   events: CalendarEventLike[];
@@ -26,8 +26,8 @@ export function AllDayEventBar({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-1 border-b border-border bg-muted/30 px-2 py-1",
-        className
+        "flex flex-wrap items-center gap-1 border-b border-border bg-muted/30 px-[2px]",
+        className,
       )}
     >
       {events.map((event) => (
@@ -36,7 +36,9 @@ export function AllDayEventBar({
           event={event}
           circleVariant="filled"
           backgroundVariant="filled"
-          color={event.calendarId ? calendarColors.get(event.calendarId) : undefined}
+          color={
+            event.calendarId ? calendarColors.get(event.calendarId) : undefined
+          }
           onClick={() => onEventClick?.(event)}
           className="max-w-[200px]"
         />

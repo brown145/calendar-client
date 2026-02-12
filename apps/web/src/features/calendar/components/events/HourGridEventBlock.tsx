@@ -3,11 +3,79 @@
 import type { HourGridSlot } from "@/features/calendar/utils/events";
 import { cn } from "@/lib/utils";
 import { DateTime } from "luxon";
-import type { CalendarEventLike, EventStatus } from "./types";
+import type { CalendarEventLike, EventStatus, PartStat } from "./types";
 
 const RAIL_WIDTH_PX = 4;
 const STRIPE_BAND_WIDTH_PX = 4;
 const MAX_STRIPES = 3;
+
+/** RSVP-based visual treatment: solid, striped, declined (faded+strikethrough), or needs-action (todo style) */
+function resolvePartstatStyle(partstat: PartStat | undefined): {
+  solidFill: boolean;
+  striped: boolean;
+  declined: boolean;
+  needsAction: boolean;
+  strikethrough: boolean;
+  textTodo: boolean;
+} {
+  if (!partstat) {
+    return {
+      solidFill: false,
+      striped: false,
+      declined: false,
+      needsAction: false,
+      strikethrough: false,
+      textTodo: false,
+    };
+  }
+  switch (partstat) {
+    case "ACCEPTED":
+      return {
+        solidFill: true,
+        striped: false,
+        declined: false,
+        needsAction: false,
+        strikethrough: false,
+        textTodo: false,
+      };
+    case "TENTATIVE":
+      return {
+        solidFill: false,
+        striped: true,
+        declined: false,
+        needsAction: false,
+        strikethrough: false,
+        textTodo: false,
+      };
+    case "DECLINED":
+      return {
+        solidFill: false,
+        striped: false,
+        declined: true,
+        needsAction: false,
+        strikethrough: true,
+        textTodo: false,
+      };
+    case "NEEDS-ACTION":
+      return {
+        solidFill: false,
+        striped: false,
+        declined: false,
+        needsAction: true,
+        strikethrough: false,
+        textTodo: true,
+      };
+    default:
+      return {
+        solidFill: false,
+        striped: false,
+        declined: false,
+        needsAction: false,
+        strikethrough: false,
+        textTodo: false,
+      };
+  }
+}
 
 export type DisplayVariant = "singleLine" | "multiLine";
 export type VerticalSpacing = "full" | "none";
@@ -93,7 +161,9 @@ export function HourGridEventBlock({
   const detail = event.detail;
 
   const status = useResolvedStatus(event, eventStatusOverride);
-  const strikethrough = useStrikethrough(event, status);
+  const partstatStyle = resolvePartstatStyle(event.partstat);
+  const strikethroughFromStatus = useStrikethrough(event, status);
+  const strikethrough = partstatStyle.strikethrough || strikethroughFromStatus;
   const stripeColors = useStripes(stripesProp);
 
   const useTransform =
@@ -121,15 +191,22 @@ export function HourGridEventBlock({
         width: `${slot.width * 100}%`,
       };
 
+  const isFree = event.transp === "TRANSPARENT";
   const isDashed =
     status === "past" || status === "scheduled" || status === "unconfirmed";
-  const railTransparent = isDashed;
-  const railStriped = status === "tentative";
-  const isEmphasized = status === "emphasized";
+  const railStripedByStatus = status === "tentative";
+  const railStriped = partstatStyle.striped || railStripedByStatus;
+  const railTransparent = isDashed || partstatStyle.needsAction;
+  const isEmphasized = status === "emphasized" || partstatStyle.solidFill;
+  const isDeclined = partstatStyle.declined;
+  const isNeedsAction = partstatStyle.needsAction;
 
-  const bgColor = isEmphasized ? color : undefined;
+  const bgColor = isEmphasized && !isFree ? color : undefined;
   const bgTint =
-    !isEmphasized && color ? resolveCalendarBgTint(color) : undefined;
+    !isEmphasized && color && !isDeclined && !isNeedsAction && !isFree
+      ? resolveCalendarBgTint(color)
+      : undefined;
+  const bgWhite = isDeclined || isNeedsAction || isFree;
 
   return (
     <button
@@ -155,17 +232,40 @@ export function HourGridEventBlock({
       <div
         className={cn(
           "absolute flex min-w-0 overflow-hidden rounded-md",
-          isDashed
+          isFree && "border border-dashed bg-white dark:bg-background",
+          !isFree && isDashed
             ? "border border-dashed border-border"
-            : "border border-black/10 dark:border-white/10",
-          deemphasis && "grayscale opacity-80",
-          fade && "opacity-40",
+            : !isFree && "border border-black/10 dark:border-white/10",
+          (deemphasis || isDeclined) && !isFree && "grayscale opacity-80",
+          (fade || isDeclined) && !isFree && "opacity-40",
+          isNeedsAction &&
+            !isFree &&
+            "bg-white dark:bg-background border-border",
         )}
         style={{
           inset: BASE_BORDER_INSET_PX,
           borderRadius: "calc(0.375rem - 1px)",
-          backgroundColor: bgColor ?? bgTint ?? "var(--muted)",
-          color: isEmphasized ? "white" : "var(--foreground)",
+          ...(isFree && {
+            borderWidth: 1.5,
+            borderLeftWidth: 0,
+            borderColor: color ?? "var(--border)",
+          }),
+          backgroundColor: isFree
+            ? undefined
+            : bgWhite
+              ? "transparent"
+              : (bgColor ?? bgTint ?? "var(--muted)"),
+          backgroundImage:
+            railStriped && !bgWhite
+              ? `repeating-linear-gradient(-45deg, ${color}, ${color} 2px, transparent 2px, transparent 4px)`
+              : undefined,
+          color: isFree
+            ? "var(--foreground)"
+            : isNeedsAction
+              ? "var(--destructive)"
+              : isEmphasized
+                ? "white"
+                : "var(--foreground)",
         }}
       >
         {/* Rail (left edge accent) */}
@@ -179,9 +279,10 @@ export function HourGridEventBlock({
             width: RAIL_WIDTH_PX,
             minWidth: RAIL_WIDTH_PX,
             backgroundColor: railTransparent ? "transparent" : color,
-            backgroundImage: railStriped
-              ? `repeating-linear-gradient(-45deg, ${color}, ${color} 2px, transparent 2px, transparent 4px)`
-              : undefined,
+            backgroundImage:
+              railStriped && !railTransparent
+                ? `repeating-linear-gradient(-45deg, ${color}, ${color} 2px, transparent 2px, transparent 4px)`
+                : undefined,
           }}
         />
 
@@ -204,20 +305,32 @@ export function HourGridEventBlock({
 
         {/* Content */}
         <div className="flex min-w-0 flex-1 items-start gap-1.5 overflow-hidden pl-1.5 pr-1">
-          {/* Completion/response icon slot */}
-          {event.completion != null && (
+          {/* Completion/response icon or todo indicator */}
+          {isNeedsAction ? (
             <span
               className={cn(
-                "mt-0.5 flex-shrink-0 text-[10px] leading-none",
+                "mt-0.5 flex-shrink-0 text-[10px] leading-none text-destructive",
                 verticalSpacing === "full" ? "py-1" : "py-0",
               )}
+              aria-hidden
             >
-              {"completed" in event.completion && event.completion.completed
-                ? "✓"
-                : "accepted" in event.completion && event.completion.accepted
-                  ? "✓"
-                  : "○"}
+              todo
             </span>
+          ) : (
+            event.completion != null && (
+              <span
+                className={cn(
+                  "mt-0.5 flex-shrink-0 text-[10px] leading-none",
+                  verticalSpacing === "full" ? "py-1" : "py-0",
+                )}
+              >
+                {"completed" in event.completion && event.completion.completed
+                  ? "✓"
+                  : "accepted" in event.completion && event.completion.accepted
+                    ? "✓"
+                    : "○"}
+              </span>
+            )
           )}
           <div
             className={cn(
@@ -237,7 +350,14 @@ export function HourGridEventBlock({
                   {title}
                 </span>
                 {subtitle && (
-                  <span className="truncate opacity-90">{subtitle}</span>
+                  <span
+                    className={cn(
+                      "truncate opacity-90",
+                      isNeedsAction && "text-destructive",
+                    )}
+                  >
+                    {subtitle}
+                  </span>
                 )}
                 {detail && (
                   <span className="truncate opacity-75">{detail}</span>
@@ -256,7 +376,10 @@ export function HourGridEventBlock({
                 </div>
                 {subtitle && (
                   <div
-                    className="leading-tight opacity-90"
+                    className={cn(
+                      "leading-tight opacity-90",
+                      isNeedsAction && "text-destructive",
+                    )}
                     style={{ fontSize: "11px" }}
                   >
                     {subtitle}

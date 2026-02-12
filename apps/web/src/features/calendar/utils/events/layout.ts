@@ -96,8 +96,28 @@ function leftWidthWithGutters(
 }
 
 /**
+ * Clip an event's start/end to the current day window.
+ * Returns { segmentStart, segmentEnd } in ms, or null if the event doesn't intersect the day.
+ */
+function clipEventToDay(
+  eventStart: DateTime,
+  eventEnd: DateTime,
+  dayStart: DateTime,
+  dayEnd: DateTime
+): { segmentStartMs: number; segmentEndMs: number } | null {
+  const segStart = eventStart > dayStart ? eventStart : dayStart;
+  const segEnd = eventEnd < dayEnd ? eventEnd : dayEnd;
+  if (segEnd <= segStart) return null;
+  return {
+    segmentStartMs: segStart.toMillis(),
+    segmentEndMs: segEnd.toMillis(),
+  };
+}
+
+/**
  * Computes visual layout for timed events in a single day column.
  * dayStart should be start of that day; dayEnd can be end of day or a custom end.
+ * Multi-day events are clipped to the day window so each day shows only that day's segment.
  * Returns slots with top/height/left/width in 0-1 units for the day column.
  * When options.mode === "columnOverlap", slots include floatOffset and renderOrder for cascade stacking.
  * When options.mode === "none", no conflict detection; every event is full width.
@@ -127,8 +147,11 @@ export function computeHourGridLayout(
       const eventEnd = DateTime.fromISO(event.end);
       if (!eventStart.isValid || !eventEnd.isValid) continue;
 
-      const top = (eventStart.toMillis() - startMs) / totalMs;
-      let height = (eventEnd.toMillis() - eventStart.toMillis()) / totalMs;
+      const seg = clipEventToDay(eventStart, eventEnd, dayStart, dayEnd);
+      if (!seg) continue;
+
+      const top = (seg.segmentStartMs - startMs) / totalMs;
+      let height = (seg.segmentEndMs - seg.segmentStartMs) / totalMs;
       height = Math.max(MIN_EVENT_HEIGHT_RATIO, Math.min(1 - top, height));
 
       slots.push({
@@ -152,8 +175,11 @@ export function computeHourGridLayout(
       const eventEnd = DateTime.fromISO(event.end);
       if (!eventStart.isValid || !eventEnd.isValid) continue;
 
-      const top = (eventStart.toMillis() - startMs) / totalMs;
-      let height = (eventEnd.toMillis() - eventStart.toMillis()) / totalMs;
+      const seg = clipEventToDay(eventStart, eventEnd, dayStart, dayEnd);
+      if (!seg) continue;
+
+      const top = (seg.segmentStartMs - startMs) / totalMs;
+      let height = (seg.segmentEndMs - seg.segmentStartMs) / totalMs;
       height = Math.max(MIN_EVENT_HEIGHT_RATIO, Math.min(1 - top, height));
 
       const placement = placementByEvent.get(event.id);
@@ -216,8 +242,11 @@ export function computeHourGridLayout(
     const eventEnd = DateTime.fromISO(event.end);
     if (!eventStart.isValid || !eventEnd.isValid) continue;
 
-    const top = (eventStart.toMillis() - startMs) / totalMs;
-    let height = (eventEnd.toMillis() - eventStart.toMillis()) / totalMs;
+    const seg = clipEventToDay(eventStart, eventEnd, dayStart, dayEnd);
+    if (!seg) continue;
+
+    const top = (seg.segmentStartMs - startMs) / totalMs;
+    let height = (seg.segmentEndMs - seg.segmentStartMs) / totalMs;
     height = Math.max(MIN_EVENT_HEIGHT_RATIO, Math.min(1 - top, height));
 
     const col = columnByEvent.get(event.id) ?? 0;

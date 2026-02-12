@@ -6,7 +6,6 @@ const nextConfig = {
     "@offline-calendar/data-local",
     "@offline-calendar/sync-polling",
     "@offline-calendar/shared",
-    "@offline-calendar/ui",
   ],
 };
 

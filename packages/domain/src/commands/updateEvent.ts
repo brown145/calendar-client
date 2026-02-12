@@ -1,4 +1,5 @@
 import type { Component } from "../model/ICalEvent";
+import type { ICalAttendee, ICalConference, ICalOrganizer, EventClass, EventTransp } from "../model/ICalEvent";
 import {
   setEventSummary,
   setEventDescription,
@@ -6,6 +7,14 @@ import {
   setEventEnd,
   setEventLocation,
   setEventDtstamp,
+  setEventAttendees,
+  setEventOrganizer,
+  setEventConference,
+  setEventCategories,
+  setEventRrule,
+  setEventClass,
+  setEventTransp,
+  setEventResources,
   getEventStart,
   getEventEnd,
   isAllDay,
@@ -24,6 +33,14 @@ export interface UpdateEventCommand {
     end?: DateTime;
     allDay?: boolean;
     location?: string;
+    attendees?: ICalAttendee[];
+    organizer?: ICalOrganizer;
+    conference?: ICalConference;
+    categories?: string[];
+    rrule?: string;
+    class?: EventClass;
+    transp?: EventTransp;
+    resources?: string[];
   };
 }
 
@@ -113,6 +130,31 @@ export function executeUpdateEvent(
 
   if (command.updates.location !== undefined) {
     setEventLocation(vevent, command.updates.location);
+  }
+
+  if (command.updates.attendees !== undefined) {
+    setEventAttendees(vevent, command.updates.attendees);
+  }
+  if (command.updates.organizer !== undefined) {
+    setEventOrganizer(vevent, command.updates.organizer);
+  }
+  if (command.updates.conference !== undefined) {
+    setEventConference(vevent, command.updates.conference);
+  }
+  if (command.updates.categories !== undefined) {
+    setEventCategories(vevent, command.updates.categories);
+  }
+  if (command.updates.rrule !== undefined) {
+    setEventRrule(vevent, command.updates.rrule);
+  }
+  if (command.updates.class !== undefined) {
+    setEventClass(vevent, command.updates.class);
+  }
+  if (command.updates.transp !== undefined) {
+    setEventTransp(vevent, command.updates.transp);
+  }
+  if (command.updates.resources !== undefined) {
+    setEventResources(vevent, command.updates.resources);
   }
 
   // Update DTSTAMP (use ICAL.Time so ical.js serialization does not call .substr on a raw Date)

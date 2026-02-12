@@ -5,4 +5,5 @@ export type {
   CalendarEventLike,
   EventStatus,
   CompletionStatus,
+  PartStat,
 } from "./types";

@@ -4,6 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -29,6 +34,7 @@ import { useSyncEngine } from "@/app/providers/SyncProvider";
 import { useCalendars } from "@/features/calendar/hooks/useCalendars";
 import { enqueueOperation, getDatabase } from "@offline-calendar/data-local";
 import type { Component } from "@offline-calendar/domain";
+import type { ICalAttendee, ICalOrganizer } from "@offline-calendar/domain";
 import {
   executeCreateEvent,
   executeDeleteEvent,
@@ -39,18 +45,35 @@ import {
   getEventSummary,
   getEventUid,
   isAllDay,
+  getEventAttendees,
+  getEventOrganizer,
+  getEventPartstat,
+  getEventConference,
+  getEventCategories,
+  getEventRrule,
+  getEventClass,
+  getEventTransp,
+  getEventResources,
   parseICalString,
   setEventDescription,
   setEventEnd,
   setEventLocation,
   setEventStart,
   setEventSummary,
+  setEventAttendees,
+  setEventOrganizer,
+  setEventConference,
+  setEventCategories,
+  setEventRrule,
+  setEventClass,
+  setEventTransp,
+  setEventResources,
   veventToICalString,
 } from "@offline-calendar/domain";
 import { getLogger } from "@offline-calendar/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { DateTime } from "luxon";
 import { useEffect, useState } from "react";
 
@@ -100,6 +123,16 @@ export function EventEditorModal({
   const [end, setEnd] = useState<DateTime>(DateTime.now().plus({ hours: 1 }));
   const [allDay, setAllDay] = useState(false);
   const [location, setLocation] = useState("");
+  const [attendees, setAttendees] = useState<ICalAttendee[]>([]);
+  const [organizer, setOrganizer] = useState<ICalOrganizer | undefined>(undefined);
+  const [partstat, setPartstat] = useState<"NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE">("NEEDS-ACTION");
+  const [conferenceUri, setConferenceUri] = useState("");
+  const [conferenceLabel, setConferenceLabel] = useState("");
+  const [categoriesInput, setCategoriesInput] = useState("");
+  const [rrulePreset, setRrulePreset] = useState<string>("none");
+  const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE" | "CONFIDENTIAL">("PUBLIC");
+  const [showAs, setShowAs] = useState<"OPAQUE" | "TRANSPARENT">("OPAQUE");
+  const [resourcesInput, setResourcesInput] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedCalendarUrl, setSelectedCalendarUrl] = useState(
@@ -184,6 +217,28 @@ export function EventEditorModal({
         setEnd(getEventEnd(vevent));
         setAllDay(isAllDay(vevent));
         setLocation(getEventLocation(vevent) || "");
+        setAttendees(getEventAttendees(vevent));
+        setOrganizer(getEventOrganizer(vevent));
+        const p = getEventPartstat(vevent);
+        setPartstat(p ?? "NEEDS-ACTION");
+        const conf = getEventConference(vevent);
+        setConferenceUri(conf?.uri ?? "");
+        setConferenceLabel(conf?.label ?? "");
+        setCategoriesInput(getEventCategories(vevent).join(", "));
+        const rrule = getEventRrule(vevent);
+        if (rrule) {
+          if (rrule.includes("FREQ=DAILY")) setRrulePreset("daily");
+          else if (rrule.includes("FREQ=WEEKLY")) setRrulePreset("weekly");
+          else if (rrule.includes("FREQ=MONTHLY")) setRrulePreset("monthly");
+          else if (rrule.includes("FREQ=YEARLY")) setRrulePreset("yearly");
+          else setRrulePreset("custom");
+        } else {
+          setRrulePreset("none");
+        }
+        const c = getEventClass(vevent);
+        setVisibility(c ?? "PUBLIC");
+        setShowAs(getEventTransp(vevent));
+        setResourcesInput(getEventResources(vevent).join(", "));
       } catch (error) {
         logger.error("Failed to extract event properties", { error });
       }
@@ -252,6 +307,29 @@ export function EventEditorModal({
           if (location !== undefined) {
             setEventLocation(veventToUpdate, location || undefined);
           }
+
+          // Update extended properties
+          const normalizedAttendees = attendees
+            .filter((a) => {
+              const m = a.mailto.replace(/^mailto:/i, "").trim();
+              return m.length > 0 && m.includes("@");
+            })
+            .map((a, i) => {
+              const mailto = a.mailto.trim().toLowerCase().startsWith("mailto:") ? a.mailto.trim() : `mailto:${a.mailto.trim()}`;
+              return { ...a, mailto, partstat: i === 0 ? partstat : a.partstat };
+            });
+          setEventAttendees(veventToUpdate, normalizedAttendees);
+          setEventOrganizer(veventToUpdate, organizer);
+          setEventConference(veventToUpdate, conferenceUri ? { uri: conferenceUri, label: conferenceLabel || undefined, feature: "VIDEO" } : undefined);
+          setEventCategories(
+            veventToUpdate,
+            categoriesInput.trim() ? categoriesInput.split(",").map((s) => s.trim()).filter(Boolean) : [],
+          );
+          const rruleStr = rrulePreset === "none" ? undefined : rrulePreset === "daily" ? "FREQ=DAILY" : rrulePreset === "weekly" ? "FREQ=WEEKLY" : rrulePreset === "monthly" ? "FREQ=MONTHLY" : rrulePreset === "yearly" ? "FREQ=YEARLY" : undefined;
+          setEventRrule(veventToUpdate, rruleStr);
+          setEventClass(veventToUpdate, visibility);
+          setEventTransp(veventToUpdate, showAs);
+          setEventResources(veventToUpdate, resourcesInput.trim() ? resourcesInput.split(",").map((s) => s.trim()).filter(Boolean) : []);
 
           // Update start and end times
           if (start && start.isValid) {
@@ -355,6 +433,27 @@ export function EventEditorModal({
         }
 
         // Create new event
+        const rruleStr =
+          rrulePreset === "none"
+            ? undefined
+            : rrulePreset === "daily"
+              ? "FREQ=DAILY"
+              : rrulePreset === "weekly"
+                ? "FREQ=WEEKLY"
+                : rrulePreset === "monthly"
+                  ? "FREQ=MONTHLY"
+                  : rrulePreset === "yearly"
+                    ? "FREQ=YEARLY"
+                    : undefined;
+        const normalizedAttendeesCreate = attendees
+          .filter((a) => {
+            const m = a.mailto.replace(/^mailto:/i, "").trim();
+            return m.length > 0 && m.includes("@");
+          })
+          .map((a, i) => {
+            const mailto = a.mailto.trim().toLowerCase().startsWith("mailto:") ? a.mailto.trim() : `mailto:${a.mailto.trim()}`;
+            return { ...a, mailto, partstat: i === 0 ? partstat : a.partstat };
+          });
         const command = executeCreateEvent({
           calendarUrl: selectedCalendarUrl,
           title,
@@ -363,6 +462,14 @@ export function EventEditorModal({
           description: description || undefined,
           allDay,
           location: location || undefined,
+          attendees: normalizedAttendeesCreate.length > 0 ? normalizedAttendeesCreate : undefined,
+          organizer,
+          conference: conferenceUri ? { uri: conferenceUri, label: conferenceLabel || undefined, feature: "VIDEO" } : undefined,
+          categories: categoriesInput.trim() ? categoriesInput.split(",").map((s) => s.trim()).filter(Boolean) : undefined,
+          rrule: rruleStr,
+          class: visibility,
+          transp: showAs,
+          resources: resourcesInput.trim() ? resourcesInput.split(",").map((s) => s.trim()).filter(Boolean) : undefined,
         });
 
         if (!command.success) {
@@ -520,12 +627,12 @@ export function EventEditorModal({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-full max-w-md border-border bg-card p-6 text-card-foreground">
-        <DialogHeader className="mb-2">
+      <DialogContent className="flex max-h-[90vh] w-full max-w-md flex-col border-border bg-card p-6 text-card-foreground">
+        <DialogHeader className="mb-2 shrink-0">
           <DialogTitle>{vevent ? "Edit Event" : "New Event"}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-h-0 space-y-4 overflow-y-auto">
           {!vevent && calendars.length > 1 && (
             <div>
               <label className="mb-1 block text-sm font-medium">
@@ -584,87 +691,87 @@ export function EventEditorModal({
             <label htmlFor="event-all-day" className="text-sm font-medium">All day</label>
           </div>
 
-          {!allDay && (
-            <>
-              <div>
-                <label className="mb-1 block text-sm font-medium">
-                  Start
-                </label>
-                <div className="flex gap-2">
-                  <Popover open={startPickerOpen} onOpenChange={setStartPickerOpen}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-10 flex-1 justify-between font-normal"
-                      >
-                        {format(start.toJSDate(), "PPP")}
-                        <ChevronDownIcon className="h-4 w-4" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto overflow-hidden p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={start.toJSDate()}
-                        captionLayout="dropdown"
-                        defaultMonth={start.toJSDate()}
-                        onSelect={(date) => {
-                          setStart(setDatePart(start, date));
-                          setStartPickerOpen(false);
-                        }}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <Input
-                    type="time"
-                    value={start.toFormat("HH:mm:ss")}
-                    onChange={(e) => setStart(setTimePart(start, e.target.value))}
-                    step="1"
-                    className="h-10 w-36 bg-background appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+          <div>
+            <label className="mb-1 block text-sm font-medium">
+              Start
+            </label>
+            <div className="flex gap-2">
+              <Popover open={startPickerOpen} onOpenChange={setStartPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 flex-1 justify-between font-normal"
+                  >
+                    {format(start.toJSDate(), "PPP")}
+                    <ChevronDownIcon className="h-4 w-4" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto overflow-hidden p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={start.toJSDate()}
+                    captionLayout="dropdown"
+                    defaultMonth={start.toJSDate()}
+                    onSelect={(date) => {
+                      setStart(setDatePart(start, date));
+                      setStartPickerOpen(false);
+                    }}
                   />
-                </div>
-              </div>
+                </PopoverContent>
+              </Popover>
+              {!allDay && (
+                <Input
+                  type="time"
+                  value={start.toFormat("HH:mm:ss")}
+                  onChange={(e) => setStart(setTimePart(start, e.target.value))}
+                  step="1"
+                  className="h-10 w-36 bg-background appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+                />
+              )}
+            </div>
+          </div>
 
-              <div>
-                <label className="mb-1 block text-sm font-medium">
-                  End
-                </label>
-                <div className="flex gap-2">
-                  <Popover open={endPickerOpen} onOpenChange={setEndPickerOpen}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-10 flex-1 justify-between font-normal"
-                      >
-                        {format(end.toJSDate(), "PPP")}
-                        <ChevronDownIcon className="h-4 w-4" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto overflow-hidden p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={end.toJSDate()}
-                        captionLayout="dropdown"
-                        defaultMonth={end.toJSDate()}
-                        onSelect={(date) => {
-                          setEnd(setDatePart(end, date));
-                          setEndPickerOpen(false);
-                        }}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <Input
-                    type="time"
-                    value={end.toFormat("HH:mm:ss")}
-                    onChange={(e) => setEnd(setTimePart(end, e.target.value))}
-                    step="1"
-                    className="h-10 w-36 bg-background appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+          <div>
+            <label className="mb-1 block text-sm font-medium">
+              End
+            </label>
+            <div className="flex gap-2">
+              <Popover open={endPickerOpen} onOpenChange={setEndPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 flex-1 justify-between font-normal"
+                  >
+                    {format(end.toJSDate(), "PPP")}
+                    <ChevronDownIcon className="h-4 w-4" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto overflow-hidden p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={end.toJSDate()}
+                    captionLayout="dropdown"
+                    defaultMonth={end.toJSDate()}
+                    onSelect={(date) => {
+                      setEnd(setDatePart(end, date));
+                      setEndPickerOpen(false);
+                    }}
                   />
-                </div>
-              </div>
-            </>
-          )}
+                </PopoverContent>
+              </Popover>
+              {!allDay && (
+                <Input
+                  type="time"
+                  value={end.toFormat("HH:mm:ss")}
+                  onChange={(e) => setEnd(setTimePart(end, e.target.value))}
+                  step="1"
+                  className="h-10 w-36 bg-background appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+                />
+              )}
+            </div>
+          </div>
 
           <div>
             <label className="mb-1 block text-sm font-medium" htmlFor="event-location">
@@ -677,6 +784,186 @@ export function EventEditorModal({
               onChange={(e) => setLocation(e.target.value)}
               className="h-10"
               placeholder="Event location"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">Attendees</label>
+            <div className="space-y-2">
+              {attendees.map((a, i) => (
+                <div key={i} className="flex gap-2 items-center">
+                  <Input
+                    type="email"
+                    value={a.mailto.replace(/^mailto:/i, "")}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setAttendees((prev) =>
+                        prev.map((p, j) => (j === i ? { ...p, mailto: v ? (v.includes("@") ? `mailto:${v}` : v) : p.mailto } : p)),
+                      );
+                    }}
+                    className="h-9 flex-1"
+                    placeholder="email@example.com"
+                  />
+                  <Input
+                    type="text"
+                    value={a.cn ?? ""}
+                    onChange={(e) => {
+                      setAttendees((prev) =>
+                        prev.map((p, j) => (j === i ? { ...p, cn: e.target.value || undefined } : p)),
+                      );
+                    }}
+                    className="h-9 w-24"
+                    placeholder="Name"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 w-9 p-0"
+                    onClick={() => setAttendees((prev) => prev.filter((_, j) => j !== i))}
+                  >
+                    ×
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setAttendees((prev) => [
+                    ...prev,
+                    { mailto: "", partstat: "NEEDS-ACTION" as const },
+                  ])
+                }
+              >
+                Add attendee
+              </Button>
+            </div>
+          </div>
+
+          {attendees.length > 0 && (
+            <div>
+              <label className="mb-1 block text-sm font-medium">My RSVP</label>
+              <Select value={partstat} onValueChange={(v) => setPartstat(v as typeof partstat)}>
+                <SelectTrigger className="h-10">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NEEDS-ACTION">Needs Action</SelectItem>
+                  <SelectItem value="ACCEPTED">Accepted</SelectItem>
+                  <SelectItem value="TENTATIVE">Maybe</SelectItem>
+                  <SelectItem value="DECLINED">Declined</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <Collapsible defaultOpen={false}>
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                className="group flex w-full items-center gap-2 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+              >
+                <ChevronRightIcon className="h-4 w-4 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-90" />
+                More options
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-4">
+              <div>
+                <label className="mb-1 block text-sm font-medium" htmlFor="event-conference">
+                  Video conference
+                </label>
+                <div className="space-y-2">
+                  <Input
+                    id="event-conference"
+                    type="url"
+                    value={conferenceUri}
+                    onChange={(e) => setConferenceUri(e.target.value)}
+                    className="h-10"
+                    placeholder="https://meet.example.com/..."
+                  />
+                  <Input
+                    type="text"
+                    value={conferenceLabel}
+                    onChange={(e) => setConferenceLabel(e.target.value)}
+                    className="h-10"
+                    placeholder="Label (optional)"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium">Visibility</label>
+                <Select value={visibility} onValueChange={(v) => setVisibility(v as typeof visibility)}>
+                  <SelectTrigger className="h-10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PUBLIC">Public</SelectItem>
+                    <SelectItem value="PRIVATE">Private</SelectItem>
+                    <SelectItem value="CONFIDENTIAL">Confidential</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium">Show as</label>
+                <Select value={showAs} onValueChange={(v) => setShowAs(v as typeof showAs)}>
+                  <SelectTrigger className="h-10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="OPAQUE">Busy</SelectItem>
+                    <SelectItem value="TRANSPARENT">Free</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium" htmlFor="event-rooms">
+                  Rooms
+                </label>
+                <Input
+                  id="event-rooms"
+                  type="text"
+                  value={resourcesInput}
+                  onChange={(e) => setResourcesInput(e.target.value)}
+                  className="h-10"
+                  placeholder="Comma-separated rooms or resources"
+                />
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">Recurrence</label>
+            <Select value={rrulePreset} onValueChange={setRrulePreset}>
+              <SelectTrigger className="h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="daily">Daily</SelectItem>
+                <SelectItem value="weekly">Weekly</SelectItem>
+                <SelectItem value="monthly">Monthly</SelectItem>
+                <SelectItem value="yearly">Yearly</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium" htmlFor="event-categories">
+              Categories
+            </label>
+            <Input
+              id="event-categories"
+              type="text"
+              value={categoriesInput}
+              onChange={(e) => setCategoriesInput(e.target.value)}
+              className="h-10"
+              placeholder="Comma-separated categories"
             />
           </div>
         </div>

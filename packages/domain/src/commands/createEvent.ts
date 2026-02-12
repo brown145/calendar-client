@@ -1,5 +1,13 @@
 import { DateTime } from "luxon";
-import { createVEVENT, type Component } from "../model/ICalEvent";
+import {
+  createVEVENT,
+  type Component,
+  type ICalAttendee,
+  type ICalConference,
+  type ICalOrganizer,
+  type EventClass,
+  type EventTransp,
+} from "../model/ICalEvent";
 import { generateId } from "../model/ids";
 import { validateVEVENT } from "../validation/validateEvent";
 
@@ -11,6 +19,14 @@ export interface CreateEventCommand {
   description?: string;
   allDay?: boolean;
   location?: string;
+  attendees?: ICalAttendee[];
+  organizer?: ICalOrganizer;
+  conference?: ICalConference;
+  categories?: string[];
+  rrule?: string;
+  class?: EventClass;
+  transp?: EventTransp;
+  resources?: string[];
 }
 
 export interface CreateEventResult {
@@ -42,8 +58,15 @@ export function executeCreateEvent(
     };
   }
 
-  // Validate date range
-  if (command.end <= command.start) {
+  // For all-day events, same start/end means single day; normalize to exclusive end (start + 1 day)
+  let start = command.start;
+  let end = command.end;
+  if (command.allDay && end <= start) {
+    end = start.plus({ days: 1 });
+  }
+
+  // Validate date range (timed events must have end > start)
+  if (end <= start) {
     return {
       success: false,
       errors: [
@@ -59,13 +82,21 @@ export function executeCreateEvent(
   const vevent = createVEVENT(
     uid,
     command.title,
-    command.start,
-    command.end,
+    start,
+    end,
     {
       description: command.description,
       location: command.location,
       allDay: command.allDay,
-    }
+      attendees: command.attendees,
+      organizer: command.organizer,
+      conference: command.conference,
+      categories: command.categories,
+      rrule: command.rrule,
+      class: command.class,
+      transp: command.transp,
+      resources: command.resources,
+    },
   );
 
   // Validate
