@@ -1,4 +1,8 @@
 export { DayGridEventChip, type DayGridEventChipProps } from "./DayGridEventChip";
 export { HourGridEventBlock, type HourGridEventBlockProps } from "./HourGridEventBlock";
 export { AllDayEventBar, type AllDayEventBarProps } from "./AllDayEventBar";
-export type { CalendarEventLike } from "./types";
+export type {
+  CalendarEventLike,
+  EventStatus,
+  CompletionStatus,
+} from "./types";

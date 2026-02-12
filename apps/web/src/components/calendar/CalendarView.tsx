@@ -94,6 +94,8 @@ export function CalendarView() {
             events={displayEvents}
             calendarColors={calendarColors}
             onEventClick={handleEventClick}
+            eventLayoutMode="columnOverlap"
+            gutters={true}
           />
         </div>
       )}

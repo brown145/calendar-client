@@ -9,6 +9,9 @@ interface HourGridTimedBlockProps {
   slot: HourGridSlot;
   calendarColors: Map<string, string>;
   onEventClick?: (event: CalendarEventLike) => void;
+  /** Column dimensions for GPU-friendly transform positioning; when set, block uses translate3d instead of top/left. */
+  columnWidthPx?: number;
+  columnHeightPx?: number;
 }
 
 export function HourGridTimedBlock({
@@ -16,6 +19,8 @@ export function HourGridTimedBlock({
   slot,
   calendarColors,
   onEventClick,
+  columnWidthPx,
+  columnHeightPx,
 }: HourGridTimedBlockProps) {
   const color = event.calendarId
     ? calendarColors.get(event.calendarId)
@@ -26,6 +31,8 @@ export function HourGridTimedBlock({
       slot={slot}
       color={color}
       onClick={() => onEventClick?.(event)}
+      columnWidthPx={columnWidthPx}
+      columnHeightPx={columnHeightPx}
     />
   );
 }
