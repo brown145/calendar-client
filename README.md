@@ -6,15 +6,16 @@ An offline-first calendar application built with React, Next.js, and TypeScript 
 
 This monorepo follows a clean architecture pattern with clear separation of concerns:
 
-- **apps/web**: Next.js React application (UI layer)
-- **apps/api**: Radicale CalDAV server configuration
+- **apps/web**: Next.js React application (UI layer; calendar views, event editor, CalDAV proxy API routes)
+- **apps/api**: Radicale CalDAV server (run via `check-radicale.sh`); config, dev auth, and optional legacy Express server
 - **packages/domain**: Pure business logic, types, and commands (uses iCal models)
 - **packages/data-local**: Dexie IndexedDB implementation (stores iCal strings)
 - **packages/sync-polling**: CalDAV-based sync engine with leader election
 - **packages/sync-sse**: Server-Sent Events sync strategy (stub for future)
 - **packages/sync-ws**: WebSocket sync strategy (stub for future)
-- **packages/ui**: Reusable calendar UI components
 - **packages/shared**: Shared utilities (IDs, time, logging)
+
+UI components (Radix-based sidebar, calendar grids, event chips, modals) live in `apps/web/src/components/` and `apps/web/src/features/calendar/`.
 
 ### Data Model
 
@@ -23,19 +24,21 @@ The application uses **iCal (RFC 5545)** as the native data format:
 - Calendars are represented as CalDAV collections
 - No conversion layer between domain and transport - iCal strings flow directly to/from the CalDAV server
 
-## Features
+## Technology Stack
 
-- ✅ Calendar grid view (month/week/day)
-- ✅ Create/edit/delete events
-- ✅ Calendar visibility toggle
-- ✅ Offline-first (works without server)
-- ✅ Automatic sync (polling every 30s, leader-gated)
-- ✅ Forced sync on tab activation and manual trigger
-- ✅ Tailwind CSS for UI styling
-- ✅ Outbox pattern (queues operations when offline)
-- ✅ Simulated server failures (15-25% rate)
-- ✅ Multi-tab support (leader election)
-
+- **pnpm**: Package manager
+- **Turbo**: Monorepo build system
+- **Next.js**: Web framework
+- **React Query (TanStack Query)**: Server state management
+- **Radix UI**: Accessible primitives (sidebar, dialog, select, etc.)
+- **Dexie**: IndexedDB wrapper
+- **Luxon** & **date-fns**: Date/time and calendar UI
+- **Zod**: Schema validation
+- **Tailwind CSS**: Utility-first CSS framework
+- **Web Locks API**: Leader election (browser native)
+- **Radicale**: CalDAV/CardDAV server
+- **tsdav**: CalDAV client library
+- **ical.js**: iCal parsing and manipulation
 ## Getting Started
 
 ### Prerequisites
@@ -110,13 +113,12 @@ This creates a test user with:
 Create a `.env.local` file in `apps/web/`:
 
 ```bash
-# Server-side only (not exposed to browser)
 CALDAV_URL=http://localhost:5232
 CALDAV_USERNAME=test
 CALDAV_PASSWORD=test
 ```
 
-**Note:** These credentials are now server-side only for security. The CalDAV communication happens via Next.js API routes (`/api/sync/pull` and `/api/sync/push`), so credentials are never exposed to the browser.
+Use `CALDAV_*` for server-only (recommended; credentials stay on the server). Alternatively you can use `NEXT_PUBLIC_CALDAV_*` if the client needs the URL. CalDAV requests go through Next.js API routes (`/api/sync/pull`, `/api/sync/push`, `/api/calendars`), so credentials are not exposed when using server-side env vars.
 
 #### 4. Start Development Servers
 
@@ -128,20 +130,11 @@ pnpm dev
 
 This will start:
 - Radicale CalDAV server on http://localhost:5232
-- Web app on http://localhost:3333
+- Web app on http://localhost:3333 (root redirects to `/month/{today}`)
 
-The Radicale server stores calendar data in `apps/api/data/radicale/collections/`.
+The Radicale server stores calendar data in `apps/api/data/radicale/collections/`. For load/sync testing, open `/dev/chaos`.
 
-**Note:** If you installed Radicale with `pipx`, the command in `apps/api/package.json` should work. If you used a virtual environment, you may need to update the `dev` script to activate the venv first, or run Radicale manually:
-
-```bash
-# If using venv
-source ~/venv-radicale/bin/activate
-python3 -m radicale --config ./apps/api/radicale-config
-
-# If using pipx or system install
-python3 -m radicale --config ./apps/api/radicale-config
-```
+**Note:** The `apps/api` dev script runs Radicale via `check-radicale.sh`. If you use a virtual environment for Radicale, run it manually from `apps/api` (e.g. `source venv/bin/activate && python3 -m radicale --config ./radicale-config`). An optional legacy Express API (with its own sync/events routes and failure simulation) is available with `pnpm --filter @offline-calendar/api run dev:legacy` from the repo root.
 
 ### Build
 
@@ -172,35 +165,19 @@ pnpm lint
 ```
 offline-calendar/
 ├── apps/
-│   ├── api/          # Express server with in-memory store
-│   └── web/           # Next.js React application
+│   ├── api/           # Radicale CalDAV server (check-radicale.sh), config, dev auth; optional Express (dev:legacy)
+│   └── web/           # Next.js React application (port 3333)
 ├── packages/
 │   ├── domain/        # Business logic and types
 │   ├── data-local/    # Dexie IndexedDB implementation
-│   ├── sync-polling/ # Polling sync engine
+│   ├── sync-polling/  # Polling sync engine
 │   ├── sync-sse/      # SSE sync (stub)
 │   ├── sync-ws/       # WebSocket sync (stub)
-│   ├── ui/            # Reusable UI components
 │   └── shared/        # Shared utilities
 └── tooling/
     ├── eslint-config/ # Shared ESLint config
     └── tsconfig/      # Shared TypeScript configs
 ```
-
-## Technology Stack
-
-- **pnpm**: Package manager
-- **Turbo**: Monorepo build system
-- **Next.js**: Web framework
-- **React Query**: Server state management
-- **Dexie**: IndexedDB wrapper
-- **Luxon**: Date/time handling
-- **Zod**: Schema validation
-- **Tailwind CSS**: Utility-first CSS framework
-- **Web Locks API**: Leader election (browser native)
-- **Radicale**: CalDAV/CardDAV server
-- **tsdav**: CalDAV client library
-- **ical.js**: iCal parsing and manipulation
 
 ## CalDAV Integration
 
@@ -216,11 +193,11 @@ This application uses **CalDAV** (RFC 4791) for calendar synchronization:
 The Radicale server is configured via `apps/api/radicale-config`:
 
 - **Port**: 5232 (default CalDAV port)
-- **Auth**: None (for development)
+- **Auth**: htpasswd (run `./setup-dev-auth.sh` in `apps/api` to create a `test`/`test` user)
 - **Storage**: Filesystem in `apps/api/data/radicale/collections/`
 - **Rights**: Owner-only (users can only access their own calendars)
 
-For production, configure authentication (htpasswd, LDAP, etc.) and TLS.
+For production, use a stronger htpasswd encryption (e.g. bcrypt), LDAP, or another auth backend, and TLS.
 
 ### iCal Model Usage
 
@@ -241,7 +218,3 @@ const icalString = veventToICalString(vevent);
 ```
 
 See `packages/domain/src/model/ICalEvent.ts` for all helper functions.
-
-## License
-
-MIT
