@@ -10,6 +10,7 @@ import {
   toOutboxOperation,
 } from "@offline-calendar/data-local";
 import type {
+  CalDAVCalendar,
   CalendarRepository,
   Change,
   PullChangesResult,
@@ -282,11 +283,15 @@ export class PollingSyncEngine implements SyncEngine {
     // When syncToken is null (initial sync), calendars are returned as "create" operations
     // For incremental syncs, only event changes are returned
     if (result.changes && result.changes.length > 0) {
-
-      
       for (const change of result.changes) {
         await this.applyChange(change);
       }
+    }
+
+    // Reconcile calendar list: server sends current list every pull so we can add new calendars
+    // (e.g. created in UI) and remove ones deleted on the server (e.g. manually in Radicale).
+    if (result.calendars && Array.isArray(result.calendars)) {
+      await this.reconcileCalendars(result.calendars);
     }
 
     // Update syncToken and persist it
@@ -343,6 +348,34 @@ export class PollingSyncEngine implements SyncEngine {
       } else if (change.type === "delete") {
         await db.calendars.delete(change.entityId);
         // liveQuery will automatically detect this change and update subscribers
+      }
+    }
+  }
+
+  /**
+   * Reconcile local calendars with the server's current list: add/update calendars
+   * that exist on the server, remove local calendars (and their events) that no longer exist on the server.
+   */
+  private async reconcileCalendars(serverCalendars: CalDAVCalendar[]): Promise<void> {
+    const db = getDatabase();
+    const serverUrls = new Set(serverCalendars.map((c) => c.url));
+
+    // Add or update every calendar from the server list
+    for (const cal of serverCalendars) {
+      await db.calendars.put(cal);
+    }
+
+    // Remove local calendars that are not on the server (e.g. manually deleted from Radicale)
+    const localCalendars = await db.calendars.toArray();
+    const { removeEventByDay } = await import("@offline-calendar/data-local/src/repo/materializers");
+    for (const local of localCalendars) {
+      if (!serverUrls.has(local.url)) {
+        const eventsToRemove = await db.events.where("calendarUrl").equals(local.url).toArray();
+        for (const eventRecord of eventsToRemove) {
+          await removeEventByDay(db, eventRecord.uid);
+        }
+        await db.events.where("calendarUrl").equals(local.url).delete();
+        await db.calendars.delete(local.url);
       }
     }
   }

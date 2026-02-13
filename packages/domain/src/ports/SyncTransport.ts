@@ -1,3 +1,5 @@
+import type { CalDAVCalendar } from "../model/CalDAVCalendar";
+
 /**
  * Sync transport interface for pulling changes and pushing operations
  * This is a port in hexagonal architecture - implementations live in sync packages
@@ -17,6 +19,8 @@ export interface SyncTransport {
 export interface PullChangesResult {
   success: boolean;
   changes?: Change[]; // All changes (events and calendars). For initial sync (null cursor), calendars are included as "create" operations. For incremental syncs, only event changes are included.
+  /** Current calendar list from the server. Client reconciles: add/update calendars in this list, remove local calendars not in this list. */
+  calendars?: CalDAVCalendar[];
   newCursor?: string; // Cursor for all changes
   error?: string;
 }

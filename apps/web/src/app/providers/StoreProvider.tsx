@@ -1,13 +1,25 @@
 "use client";
 
-import React, { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import type { CalendarRepository } from "@offline-calendar/domain";
-import { DexieCalendarRepository } from "@offline-calendar/data-local";
+import { DexieCalendarRepository, openDatabase } from "@offline-calendar/data-local";
 
 const StoreContext = createContext<CalendarRepository | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const repository = useMemo(() => new DexieCalendarRepository(), []);
+  const [repository, setRepository] = useState<CalendarRepository | null>(null);
+
+  useEffect(() => {
+    openDatabase()
+      .then(() => setRepository(new DexieCalendarRepository()))
+      .catch((err) => {
+        console.error(">> StoreProvider :: useEffect :: openDatabase failed", err);
+      });
+  }, []);
+
+  if (repository === null) {
+    return null;
+  }
 
   return (
     <StoreContext.Provider value={repository}>{children}</StoreContext.Provider>

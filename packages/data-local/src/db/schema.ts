@@ -49,6 +49,11 @@ export interface SyncStateRecord {
   lastSyncAt: string | null;
 }
 
+export interface CalendarOrderRecord {
+  id: "order";
+  urls: string[];
+}
+
 export class CalendarDatabase extends Dexie {
   events!: Table<ICalEventRecord, string>;
   calendars!: Table<CalDAVCalendarRecord, string>;
@@ -56,6 +61,7 @@ export class CalendarDatabase extends Dexie {
   eventByDay!: Table<EventByDayRecord, [string, string]>; // [date, uid]
   draftEvents!: Table<DraftEventRecord, string>;
   syncState!: Table<SyncStateRecord, string>;
+  calendarOrder!: Table<CalendarOrderRecord, string>;
 
   constructor() {
     super("CalendarDB");
@@ -85,6 +91,17 @@ export class CalendarDatabase extends Dexie {
       eventByDay: "[date+uid], date, uid",
       draftEvents: "id, type, createdAt",
       syncState: "id",
+    });
+
+    // Version 4: Calendar display order
+    this.version(4).stores({
+      events: "uid, calendarUrl, url",
+      calendars: "url",
+      syncOutbox: "id, entityType, entityId, status, nextAttemptAt, createdAt",
+      eventByDay: "[date+uid], date, uid",
+      draftEvents: "id, type, createdAt",
+      syncState: "id",
+      calendarOrder: "id",
     });
   }
 }

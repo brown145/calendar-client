@@ -251,9 +251,20 @@ export async function GET(request: Request) {
       }
     }
 
+    // Always send current calendar list so client can reconcile (add new calendars, remove deleted ones)
+    const calendarsPayload = calendars.map((cal) => ({
+      url: cal.url,
+      displayName: typeof cal.displayName === "string" ? cal.displayName : "",
+      color: (cal as { color?: string }).color,
+      syncToken: cal.syncToken,
+      ctag: cal.ctag,
+      description: cal.description,
+    }));
+
     const result: PullChangesResult = {
       success: true,
       changes,
+      calendars: calendarsPayload,
       newCursor: newSyncToken || syncTokenValue || "",
     };
 
