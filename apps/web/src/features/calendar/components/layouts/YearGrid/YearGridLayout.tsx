@@ -1,7 +1,7 @@
 "use client";
 
-import type { CalendarEventLike } from "@/features/calendar/components/events";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import type { CalendarEventLike } from "@/features/calendar/components/events";
 import { DateTime } from "luxon";
 import { YearGridMonthCell } from "./YearGridMonthCell";
 
@@ -45,7 +45,7 @@ export function YearGridLayout({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
       <ScrollArea className="min-h-0 flex-1">
-        <div className="grid grid-cols-2 gap-4 rounded-lg bg-background p-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mx-auto w-full max-w-7xl grid grid-cols-2 gap-4 rounded-lg bg-background p-4 sm:grid-cols-3 lg:grid-cols-4">
           {months.map((month) => (
             <YearGridMonthCell
               key={month.toISO() ?? ""}
