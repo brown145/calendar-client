@@ -46,6 +46,7 @@ lerna-debug.log*
 *.tsbuildinfo
 
 # Radicale data files (runtime calendar data)
+apps/api/data/radicale/*
 apps/api/data/radicale/collections/**/*.ics
 apps/api/data/radicale/collections/**/.Radicale.cache/
 apps/api/data/radicale/collections/**/.Radicale.props
