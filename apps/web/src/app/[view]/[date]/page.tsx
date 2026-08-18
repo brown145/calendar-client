@@ -122,7 +122,7 @@ function CalendarPage() {
           <SidebarHeader className="group-data-[collapsible=icon]:items-center">
             <div className="flex h-8 items-center px-1.5 py-0.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
               <div className="text-2xl font-light tracking-tight group-data-[collapsible=icon]:hidden">
-                <span className="font-normal">CW</span>
+                <span className="font-normal">My</span>
                 <span className="font-light text-gray-500">Calendar</span>
               </div>
               <SidebarTrigger className="ml-auto h-8 w-8 shrink-0 rounded-md bg-transparent text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground group-data-[collapsible=icon]:ml-0 group-data-[collapsible=icon]:mx-auto" />

@@ -7,7 +7,7 @@ import { StoreProvider } from "./providers/StoreProvider";
 import { SyncProvider } from "./providers/SyncProvider";
 
 export const metadata: Metadata = {
-  title: "Calendar",
+  title: "MyCalendar",
   description: "An offline-first calendar application",
 };
 
